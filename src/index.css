@@ -1,0 +1,16 @@
+@import "tailwindcss";
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap");
+
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #0e2233;
+  --color-ink-soft: #17344b;
+  --color-tide: #1f8a8a;
+  --color-tide-dark: #176d6d;
+  --color-foam: #f3f6f7;
+  --color-brass: #c8963e;
+}
+
+body {
+  @apply bg-foam text-slate-800 antialiased;
+}
