@@ -3,21 +3,18 @@ import MasterPage from "../../shared/MasterPage";
 const columns = [
   { key: "code", label: "Code" },
   { key: "name", label: "Currency Name" },
-  { key: "symbol", label: "Symbol" },
   { key: "status", label: "Status" },
 ];
 
 const fields = [
   { name: "code", label: "Code", required: true, maxLength: 20, upper: true, placeholder: "USD" },
   { name: "name", label: "Currency Name", required: true, maxLength: 100, placeholder: "US Dollar", wide: true },
-  { name: "symbol", label: "Symbol", maxLength: 10, placeholder: "$" },
   { name: "status", label: "Status", placeholder: "ACTIVE", wide: true },
 ];
 
 const defaults = { 
   code: "", 
   name: "", 
-  symbol: "", 
   status: "ACTIVE",
 };
 
