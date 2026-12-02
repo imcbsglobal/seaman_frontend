@@ -110,8 +110,10 @@ export default function MasterPage({ title, description, noun, endpoint, columns
   useEffect(() => {
     apiFetch(endpoint)
       .then((data) => {
-        setAllRows(data);
-        setRows(data);
+        // Handle paginated responses
+        const rows = data?.results ? data.results : (Array.isArray(data) ? data : []);
+        setAllRows(rows);
+        setRows(rows);
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
@@ -142,8 +144,10 @@ export default function MasterPage({ title, description, noun, endpoint, columns
       body: JSON.stringify(values),
     });
     const updatedData = await apiFetch(endpoint);
-    setAllRows(updatedData);
-    setRows(updatedData);
+    // Handle paginated responses
+    const rows = updatedData?.results ? updatedData.results : (Array.isArray(updatedData) ? updatedData : []);
+    setAllRows(rows);
+    setRows(rows);
     setEditing(null);
   }
 

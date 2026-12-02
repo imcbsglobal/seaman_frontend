@@ -1,10 +1,18 @@
 import { useEffect, useState } from "react";
 import { Building2, KeyRound, Pencil } from "lucide-react";
-import PageHeader from "../../shared/PageHeader";
-import Modal from "../../shared/Modal";
+import {
+  Button,
+  Card,
+  Input,
+  Modal,
+  NotificationContainer,
+  PageLayout,
+} from "../../components";
+import { useNotification } from "../../hooks/useNotification";
+import { BUTTON_VARIANTS, BUTTON_SIZES } from "../../utils/constants";
+import { formatDate } from "../../utils";
 import PasswordInput from "../../shared/PasswordInput";
 import { apiFetch } from "../../shared/api";
-import { fmtDate } from "../../shared/format";
 import { useAuth } from "../auth/AuthContext";
 
 const inputClass =
@@ -12,17 +20,26 @@ const inputClass =
 
 // key = field name in our API response, api = field name sent to the central Company Master
 const editFields = [
-  { key: "company", api: "company_name", label: "Company name", wide: true, maxLength: 255 },
-  { key: "email", api: "email", label: "Email", type: "email" },
+  { key: "company", api: "company_name", label: "Company name", wide: true, maxLength: 255, required: true },
+  { key: "email", api: "email", label: "Email", type: "email", required: true },
   { key: "phoneNumber", api: "phone_number", label: "Phone number", maxLength: 20 },
-  { key: "gstNumber", api: "gst_number", label: "GST number", maxLength: 20, upper: true },
-  { key: "panNumber", api: "pan_number", label: "PAN number", maxLength: 10, upper: true },
+  { key: "gstNumber", api: "gst_number", label: "GST number", maxLength: 20 },
+  { key: "panNumber", api: "pan_number", label: "PAN number", maxLength: 10 },
   { key: "addressLine1", api: "address_line_1", label: "Address line 1", wide: true, maxLength: 255 },
-  { key: "addressLine2", api: "address_line_2", label: "Address line 2", wide: true, maxLength: 255, optional: true },
+  { key: "addressLine2", api: "address_line_2", label: "Address line 2", wide: true, maxLength: 255, required: false },
   { key: "city", api: "city", label: "City", maxLength: 100 },
   { key: "district", api: "district", label: "District", maxLength: 100 },
   { key: "state", api: "state", label: "State", maxLength: 100 },
 ];
+
+function PageHeader({ title, description }) {
+  return (
+    <div className="mb-6">
+      <h1 className="text-2xl font-semibold text-ink">{title}</h1>
+      {description && <p className="mt-1 text-sm text-slate-600">{description}</p>}
+    </div>
+  );
+}
 
 function Row({ label, value }) {
   return (
@@ -33,103 +50,100 @@ function Row({ label, value }) {
   );
 }
 
-function Card({ title, action, children }) {
-  return (
-    <section className="rounded-md border border-slate-200 bg-white p-5">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold text-ink">{title}</h2>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-const outlineBtn =
-  "inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-tide";
-
-function EditCompanyModal({ company, onClose, onSaved }) {
+function EditCompanyModal({ company, onClose, onSaved, error: formError, success, error: showError }) {
   const [values, setValues] = useState(() =>
     Object.fromEntries(editFields.map((f) => [f.key, company[f.key] ?? ""]))
   );
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [localError, setLocalError] = useState("");
+  const [errors, setErrors] = useState({});
 
   function change(f, e) {
-    const v = f.upper ? e.target.value.toUpperCase() : e.target.value;
+    let v = e.target.value;
+    if (f.upper) v = v.toUpperCase();
     setValues((s) => ({ ...s, [f.key]: v }));
+    // Clear error
+    if (errors[f.key]) {
+      setErrors(prev => ({ ...prev, [f.key]: '' }));
+    }
   }
 
   async function submit(e) {
     e.preventDefault();
-    setError("");
+    setLocalError("");
+    setErrors({});
     setSaving(true);
     try {
       const body = Object.fromEntries(editFields.map((f) => [f.api, String(values[f.key]).trim()]));
       const updated = await apiFetch("/company/", { method: "PATCH", body: JSON.stringify(body) });
+      success('Company details updated successfully');
       onSaved(updated);
     } catch (err) {
-      setError(err.message);
+      showError('Failed to save company details');
+      setLocalError(err.message);
       setSaving(false);
     }
   }
 
   return (
-    <Modal title="Edit company details" onClose={onClose}>
+    <Modal title="Edit company details" onClose={onClose} wide>
       <form onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
           {editFields.map((f) => (
-            <label key={f.key} className={`block text-sm font-medium text-slate-700 ${f.wide ? "sm:col-span-2" : ""}`}>
-              {f.label}
-              <input
-                type={f.type ?? "text"}
-                value={values[f.key]}
-                onChange={(e) => change(f, e)}
-                required={!f.optional}
-                maxLength={f.maxLength}
-                autoComplete="off"
-                className={inputClass}
-              />
-            </label>
+            <Input
+              key={f.key}
+              label={f.label}
+              type={f.type || 'text'}
+              value={values[f.key]}
+              onChange={(e) => change(f, e)}
+              required={f.required}
+              maxLength={f.maxLength}
+              error={errors[f.key]}
+              containerClassName={f.wide ? 'sm:col-span-2' : ''}
+            />
           ))}
         </div>
 
-        {error && (
+        {localError && (
           <p role="alert" className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
+            {localError}
           </p>
         )}
 
         <div className="mt-6 flex justify-end gap-2">
-          <button type="button" onClick={onClose} className={outlineBtn}>
-            Cancel
-          </button>
-          <button
-            type="submit"
+          <Button
+            variant={BUTTON_VARIANTS.SECONDARY}
+            type="button"
+            onClick={onClose}
             disabled={saving}
-            className="rounded-md bg-tide px-4 py-2 text-sm font-semibold text-white hover:bg-tide-dark disabled:opacity-60"
           >
-            {saving ? "Saving…" : "Save changes"}
-          </button>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            loading={saving}
+          >
+            Save changes
+          </Button>
         </div>
       </form>
     </Modal>
   );
 }
 
-function ResetPasswordModal({ onClose }) {
+function ResetPasswordModal({ onClose, success, error: showError }) {
   const [form, setForm] = useState({ next: "", confirm: "" });
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [localError, setLocalError] = useState("");
   const [done, setDone] = useState(false);
 
   const update = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
   async function submit(e) {
     e.preventDefault();
-    setError("");
+    setLocalError("");
     if (form.next !== form.confirm) {
-      setError("New passwords don't match.");
+      setLocalError("New passwords don't match.");
       return;
     }
     setSaving(true);
@@ -139,8 +153,10 @@ function ResetPasswordModal({ onClose }) {
         body: JSON.stringify({ new_password: form.next }),
       });
       setDone(true);
+      success('Password updated successfully');
     } catch (err) {
-      setError(err.message);
+      showError('Failed to update password');
+      setLocalError(err.message);
     } finally {
       setSaving(false);
     }
@@ -154,12 +170,7 @@ function ResetPasswordModal({ onClose }) {
             Your password has been updated. Use the new password the next time you sign in.
           </p>
           <div className="mt-6 flex justify-end">
-            <button
-              onClick={onClose}
-              className="rounded-md bg-tide px-4 py-2 text-sm font-semibold text-white hover:bg-tide-dark"
-            >
-              Close
-            </button>
+            <Button onClick={onClose}>Close</Button>
           </div>
         </div>
       ) : (
@@ -180,23 +191,27 @@ function ResetPasswordModal({ onClose }) {
             <PasswordInput name="confirm" value={form.confirm} onChange={update} required autoComplete="new-password" />
           </label>
 
-          {error && (
+          {localError && (
             <p role="alert" className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-              {error}
+              {localError}
             </p>
           )}
 
           <div className="mt-6 flex justify-end gap-2">
-            <button type="button" onClick={onClose} className={outlineBtn}>
-              Cancel
-            </button>
-            <button
-              type="submit"
+            <Button
+              variant={BUTTON_VARIANTS.SECONDARY}
+              type="button"
+              onClick={onClose}
               disabled={saving}
-              className="rounded-md bg-tide px-4 py-2 text-sm font-semibold text-white hover:bg-tide-dark disabled:opacity-60"
             >
-              {saving ? "Updating…" : "Update password"}
-            </button>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              loading={saving}
+            >
+              Update password
+            </Button>
           </div>
         </form>
       )}
@@ -212,101 +227,122 @@ export default function ProfilePage() {
   const [modal, setModal] = useState(null); // "edit" | "password"
   const [saved, setSaved] = useState(false);
 
+  const { notifications, removeNotification, success, error: showError } = useNotification();
+
   useEffect(() => {
     apiFetch("/company/")
       .then(setCompany)
-      .catch((e) => setError(e.message));
-  }, []);
+      .catch((e) => {
+        setError(e.message);
+        showError('Failed to load company details');
+      });
+  }, [showError]);
 
   function handleSaved(updated) {
     setCompany(updated);
     updateCompany(updated);
     setModal(null);
     setSaved(true);
+    setTimeout(() => setSaved(false), 3000);
   }
 
   const fy = company?.financialYear;
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <PageHeader title="Company profile" description="Your company details and account." />
-
-      {error && (
-        <p role="alert" className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      )}
-      {saved && (
-        <p role="status" className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">
-          Company details updated.
-        </p>
-      )}
-
-      {company && (
-        <div className="space-y-5">
-          <Card
-            title="Company details"
-            action={
-              isAdmin && (
-                <button onClick={() => setModal("edit")} className={outlineBtn}>
-                  <Pencil size={15} /> Edit
-                </button>
-              )
-            }
-          >
-            <div className="mb-5 flex items-center gap-4">
-              {company.logoUrl ? (
-                <img
-                  src={company.logoUrl}
-                  alt={`${company.company} logo`}
-                  className="size-16 rounded-md border border-slate-200 bg-white object-contain"
-                />
-              ) : (
-                <div className="grid size-16 place-items-center rounded-md bg-slate-100 text-slate-400">
-                  <Building2 size={26} />
-                </div>
-              )}
-              <p className="text-lg font-semibold text-ink">{company.company}</p>
-            </div>
-
-            <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-              <Row label="Email" value={company.email} />
-              <Row label="Phone number" value={company.phoneNumber} />
-              <Row label="GST number" value={company.gstNumber} />
-              <Row label="PAN number" value={company.panNumber} />
-              <div className="sm:col-span-2">
-                <Row label="Address" value={[company.addressLine1, company.addressLine2].filter(Boolean).join(", ")} />
-              </div>
-              <Row label="City" value={company.city} />
-              <Row label="District" value={company.district} />
-              <Row label="State" value={company.state} />
-              <Row label="Country" value={company.country} />
-            </dl>
-          </Card>
-
-          <Card title="Licence and financial year">
-            <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-              <Row label="Client ID" value={company.clientId} />
-              <Row label="Currency" value={company.currencyCode} />
-              <Row label="Financial year" value={fy?.code} />
-              <Row label="Status" value={fy?.status} />
-              <Row label="From" value={fmtDate(fy?.from)} />
-              <Row label="To" value={fmtDate(fy?.to)} />
-            </dl>
-            <p className="mt-4 text-xs text-slate-500">
-              Country, currency and financial year are set when the company is created and can't be changed here.
-            </p>
-          </Card>
+    <PageLayout
+      header={
+        <div>
+          <h1 className="text-2xl font-bold text-ink">Company Profile</h1>
+          <p className="text-sm text-slate-600 mt-1">Your company details and account</p>
         </div>
-      )}
+      }
+    >
+      <div className="mx-auto max-w-4xl space-y-5">
+        {error && (
+          <div className="rounded-md bg-red-50 border border-red-200 p-4 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+        {saved && (
+          <div className="rounded-md bg-green-50 border border-green-200 p-4 text-sm text-green-800">
+            Company details updated successfully.
+          </div>
+        )}
 
-      <div className="mt-5">
+        {company && (
+          <>
+            <Card
+              title="Company Details"
+              headerAction={
+                isAdmin && (
+                  <Button
+                    size={BUTTON_SIZES.SM}
+                    variant={BUTTON_VARIANTS.SECONDARY}
+                    icon={Pencil}
+                    onClick={() => setModal("edit")}
+                  >
+                    Edit
+                  </Button>
+                )
+              }
+            >
+              <div className="mb-5 flex items-center gap-4">
+                {company.logoUrl ? (
+                  <img
+                    src={company.logoUrl}
+                    alt={`${company.company} logo`}
+                    className="size-16 rounded-md border border-slate-200 bg-white object-contain"
+                  />
+                ) : (
+                  <div className="grid size-16 place-items-center rounded-md bg-slate-100 text-slate-400">
+                    <Building2 size={26} />
+                  </div>
+                )}
+                <p className="text-lg font-semibold text-ink">{company.company}</p>
+              </div>
+
+              <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                <Row label="Email" value={company.email} />
+                <Row label="Phone number" value={company.phoneNumber} />
+                <Row label="GST number" value={company.gstNumber} />
+                <Row label="PAN number" value={company.panNumber} />
+                <div className="sm:col-span-2">
+                  <Row label="Address" value={[company.addressLine1, company.addressLine2].filter(Boolean).join(", ")} />
+                </div>
+                <Row label="City" value={company.city} />
+                <Row label="District" value={company.district} />
+                <Row label="State" value={company.state} />
+                <Row label="Country" value={company.country} />
+              </dl>
+            </Card>
+
+            <Card title="License and Financial Year">
+              <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                <Row label="Client ID" value={company.clientId} />
+                <Row label="Currency" value={company.currencyCode} />
+                <Row label="Financial Year" value={fy?.code} />
+                <Row label="Status" value={fy?.status} />
+                <Row label="From" value={formatDate(fy?.from)} />
+                <Row label="To" value={formatDate(fy?.to)} />
+              </dl>
+              <p className="mt-4 text-xs text-slate-500">
+                Country, currency and financial year are set when the company is created and can't be changed here.
+              </p>
+            </Card>
+          </>
+        )}
+
         <Card
           title="Account"
-          action={
-            <button onClick={() => setModal("password")} className={outlineBtn}>
-              <KeyRound size={15} /> Reset password
-            </button>
+          headerAction={
+            <Button
+              size={BUTTON_SIZES.SM}
+              variant={BUTTON_VARIANTS.SECONDARY}
+              icon={KeyRound}
+              onClick={() => setModal("password")}
+            >
+              Reset Password
+            </Button>
           }
         >
           <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
@@ -318,9 +354,27 @@ export default function ProfilePage() {
       </div>
 
       {modal === "edit" && company && (
-        <EditCompanyModal company={company} onClose={() => setModal(null)} onSaved={handleSaved} />
+        <EditCompanyModal
+          company={company}
+          onClose={() => setModal(null)}
+          onSaved={handleSaved}
+          success={success}
+          error={showError}
+        />
       )}
-      {modal === "password" && <ResetPasswordModal onClose={() => setModal(null)} />}
-    </div>
+      {modal === "password" && (
+        <ResetPasswordModal
+          onClose={() => setModal(null)}
+          success={success}
+          error={showError}
+        />
+      )}
+
+      <NotificationContainer
+        notifications={notifications}
+        onRemove={removeNotification}
+        position="top-right"
+      />
+    </PageLayout>
   );
 }

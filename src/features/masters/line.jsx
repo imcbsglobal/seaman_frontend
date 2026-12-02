@@ -1,20 +1,20 @@
-import MasterPage from "../../shared/MasterPage";
+import MasterPageNew from "../../shared/MasterPageNew";
 
 const columns = [
-  { key: "code", label: "Code" },
-  { key: "name", label: "Line Name" },
+  { key: "code", label: "Code", sortable: true },
+  { key: "name", label: "Line Name", sortable: true },
 ];
 
 const fields = [
-  { name: "code", label: "Code", required: true, maxLength: 20, upper: true, placeholder: "MAERSK" },
-  { name: "name", label: "Line Name", required: true, placeholder: "Maersk Line", wide: true },
+  { name: "code", label: "Code", required: true, maxLength: 20, type: "text", placeholder: "MAERSK" },
+  { name: "name", label: "Line Name", required: true, type: "text", placeholder: "Maersk Line" },
 ];
 
 const defaults = { code: "", name: "" };
 
 export default function LineMaster() {
   return (
-    <MasterPage
+    <MasterPageNew
       title="Line Master"
       description="Shipping lines used in sea freight operations."
       noun="line"

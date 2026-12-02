@@ -15,9 +15,9 @@ export default function DashboardLayout() {
         <div className="fixed inset-0 z-20 bg-black/40 lg:hidden" onClick={() => setOpen(false)} aria-hidden />
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
-          <button onClick={() => setOpen(true)} aria-label="Open menu" className="rounded-md p-2 hover:bg-slate-100">
+      <div className="flex min-w-0 flex-1 flex-col bg-foam">
+        <header className="flex items-center gap-3 border-b border-stone-200 bg-white px-4 py-3 lg:hidden">
+          <button onClick={() => setOpen(true)} aria-label="Open menu" className="rounded-md p-2 hover:bg-stone-100">
             <Menu size={20} />
           </button>
           <span className="font-semibold text-ink">{company.name}</span>

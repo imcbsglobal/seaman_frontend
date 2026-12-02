@@ -1,0 +1,117 @@
+/**
+ * Global Constants and Configuration
+ */
+
+// Date and Time Formats
+export const DATE_FORMATS = {
+  DISPLAY: 'DD-MM-YYYY', // User display format
+  ISO: 'YYYY-MM-DD', // ISO format for API
+  DISPLAY_WITH_TIME: 'DD-MM-YYYY HH:mm',
+  MONTH_YEAR: 'MMM YYYY',
+};
+
+// Date Filter Presets
+export const DATE_FILTERS = {
+  TODAY: 'today',
+  YESTERDAY: 'yesterday',
+  THIS_MONTH: 'this_month',
+  LAST_MONTH: 'last_month',
+  CUSTOM: 'custom',
+};
+
+// Pagination Options
+export const PAGINATION_OPTIONS = [10, 25, 50, 100];
+export const DEFAULT_PAGE_SIZE = 10;
+
+// Status Badge Variants
+export const STATUS_VARIANTS = {
+  ACTIVE: 'active',
+  INACTIVE: 'inactive',
+  PENDING: 'pending',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+  SUCCESS: 'success',
+  ERROR: 'error',
+  WARNING: 'warning',
+  INFO: 'info',
+};
+
+// Status to Display Mapping
+export const STATUS_DISPLAY = {
+  active: { label: 'Active', color: 'text-green-600', bg: 'bg-green-50', border: 'border-green-200' },
+  inactive: { label: 'Inactive', color: 'text-slate-600', bg: 'bg-slate-50', border: 'border-slate-200' },
+  pending: { label: 'Pending', color: 'text-orange-600', bg: 'bg-orange-50', border: 'border-orange-200' },
+  approved: { label: 'Approved', color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
+  rejected: { label: 'Rejected', color: 'text-red-600', bg: 'bg-red-50', border: 'border-red-200' },
+  success: { label: 'Success', color: 'text-green-600', bg: 'bg-green-50', border: 'border-green-200' },
+  error: { label: 'Error', color: 'text-red-600', bg: 'bg-red-50', border: 'border-red-200' },
+  warning: { label: 'Warning', color: 'text-orange-600', bg: 'bg-orange-50', border: 'border-orange-200' },
+  info: { label: 'Info', color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
+};
+
+// Form Validation Rules
+export const VALIDATION = {
+  EMAIL_REGEX: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+  PHONE_REGEX: /^[\d\s\-\+\(\)]{7,}$/,
+  NUMERIC_REGEX: /^\d+(\.\d{1,2})?$/,
+  PERCENTAGE_REGEX: /^(100|[1-9]?[0-9])(\.\d{1,2})?$/,
+  MIN_PASSWORD_LENGTH: 8,
+};
+
+// Notification Types
+export const NOTIFICATION_TYPES = {
+  SUCCESS: 'success',
+  ERROR: 'error',
+  WARNING: 'warning',
+  INFO: 'info',
+};
+
+// Default Empty Value Display
+export const EMPTY_VALUE_DISPLAY = '—';
+
+// Export Formats
+export const EXPORT_FORMATS = {
+  CSV: 'csv',
+  EXCEL: 'excel',
+  PDF: 'pdf',
+};
+
+// Colors (matching Tailwind theme)
+export const COLORS = {
+  INK: '#0e2233',
+  INK_SOFT: '#17344b',
+  TIDE: '#1f8a8a',
+  TIDE_DARK: '#176d6d',
+  FOAM: '#f3f6f7',
+  BRASS: '#c8963e',
+};
+
+// Button Sizes
+export const BUTTON_SIZES = {
+  SM: 'sm',
+  MD: 'md',
+  LG: 'lg',
+};
+
+// Button Variants
+export const BUTTON_VARIANTS = {
+  PRIMARY: 'primary',
+  SECONDARY: 'secondary',
+  DANGER: 'danger',
+  SUCCESS: 'success',
+  GHOST: 'ghost',
+};
+
+// Input Types
+export const INPUT_TYPES = {
+  TEXT: 'text',
+  EMAIL: 'email',
+  NUMBER: 'number',
+  PASSWORD: 'password',
+  PHONE: 'tel',
+  DATE: 'date',
+  TEXTAREA: 'textarea',
+  CHECKBOX: 'checkbox',
+  RADIO: 'radio',
+  FILE: 'file',
+};

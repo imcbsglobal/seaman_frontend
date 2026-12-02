@@ -11,41 +11,32 @@ const groups = [
   // A group with `path` is a single sidebar link (no sub-items, no route here)
   { key: "dashboard", label: "Dashboard", path: "/", icon: LayoutDashboard, items: [] },
   {
-      key: "master",
-      label: "Master",
-      icon: "📋",
-      items: [
-        ["masters/currency", "Currency Master"],
-        ["masters/tax", "Tax Master"],
-        ["masters/billingitem", "Billing Item Master"],
-        ["masters/vessel", "Vessel Master"],
-        ["masters/location", "Location Master"],
-        ["masters/unit", "Unit Master"],
-        ["masters/port", "Port Master"],
-        ["masters/airport", "Airport Master"],
-        ["masters/flight", "Flight Master"],
-        ["masters/cargosize", "Cargo Size Master"],
-        ["masters/cargotype", "Cargo Type Master"],
-        ["masters/line", "Line Master"],
-        ["masters/customer", "Customer Master"],
-      ],
-    },
-  {
-    key: "transaction",
-    label: "Transaction",
+    key: "seaexport",
+    label: "Sea Export",
     items: [
-      ["sea-import", "Sea Import Jobs"],
-      ["sea-export", "Sea Export Jobs"],
-      ["air-import", "Air Import Jobs"],
-      ["air-export", "Air Export Jobs"],
-      ["road-jobs", "Road Jobs"],
-      ["bl-instruction", "B/L Instruction"],
-      ["transhipment", "Transhipment"],
       ["quotation", "Quotation"],
-      ["job-review", "Job Review"],
-      ["customs-deposit", "Customs Deposit"],
-      ["warehouse", "Warehouse"],
-      ["tourism", "Tourism"],
+      ["sea-export", "Booking"],
+      
+    ],
+  },
+  {
+    key: "master",
+    label: "Master",
+    icon: "📋",
+    items: [
+      ["masters/currency", "Currency"],
+      ["masters/tax", "Tax"],
+      ["masters/billingitem", "Billing Item"],
+      ["masters/vessel", "Vessel"],
+      ["masters/location", "Location"],
+      ["masters/unit", "Unit"],
+      ["masters/port", "Port"],
+      ["masters/airport", "Airport"],
+      ["masters/flight", "Flight"],
+      ["masters/cargosize", "Cargo Size"],
+      ["masters/cargotype", "Cargo Type"],
+      ["masters/line", "Line"],
+      ["masters/customer", "Customer"],
     ],
   },
   { key: "report", label: "Report", items: [] },
@@ -68,11 +59,16 @@ export const menu = groups.map((g) => ({
   label: g.label,
   path: g.path,
   icon: g.icon,
-  children: g.items.map(([slug, label]) => ({ label, path: `/${g.key}/${slug}` })),
+  children: g.items ? g.items.map(([slug, label]) => ({ label, path: `/${g.key}/${slug}` })) : [],
 }));
 
 // Router
 export const routes = groups.flatMap((g) => {
+  // Skip groups with no items
+  if (!g.items || g.items.length === 0) {
+    return [];
+  }
+  
   if (g.key === "master") {
     // Special handling for master pages
     return g.items.map(([slug, label]) => {

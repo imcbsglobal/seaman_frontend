@@ -3,17 +3,17 @@ import { NavLink, useLocation } from "react-router-dom";
 import { company } from "../../shared/company";
 import { menu } from "../registry";
 import { useAuth } from "../auth/AuthContext";
-import { Building2, ChevronDown, LogOut, Ship } from "lucide-react";
+import { Building2, ChevronDown, LogOut } from "lucide-react";
 import { fmtDate } from "../../shared/format";
 
 export default function Sidebar({ open, onNavigate }) {
   const { pathname } = useLocation();
   const { user, company: profile, logout } = useAuth();
 
-  // Open the group that matches the current route, default to Transaction
+  // Open the group that matches the current route, default to null (collapsed)
   const [expanded, setExpanded] = useState(() => {
-    const active = menu.find((g) => g.children.some((c) => pathname.startsWith(c.path)));
-    return active?.key ?? "transaction";
+    const active = menu.find((g) => g.children && g.children.some((c) => pathname.startsWith(c.path)));
+    return active?.key ?? null;
   });
 
   // Account menu under the company name
@@ -36,23 +36,23 @@ export default function Sidebar({ open, onNavigate }) {
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-30 flex w-72 flex-col bg-ink text-slate-200 transition-transform lg:static lg:translate-x-0 ${
+      className={`fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-stone-200 bg-white text-slate-700 transition-transform lg:static lg:translate-x-0 ${
         open ? "translate-x-0" : "-translate-x-full"
       }`}
     >
-      <div ref={accountRef} className="relative border-b border-white/10">
+      <div ref={accountRef} className="relative border-b border-stone-200">
         <button
           onClick={() => setAccountOpen((o) => !o)}
           aria-haspopup="menu"
           aria-expanded={accountOpen}
-          className="flex w-full items-center gap-3 px-5 py-5 text-left hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-brass"
+          className="flex w-full items-center gap-3 px-5 py-5 text-left hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-tide"
         >
-          <div className="grid size-10 shrink-0 place-items-center rounded-md bg-brass text-ink">
-            <Ship size={22} />
+          <div className="grid size-10 shrink-0 place-items-center rounded-md bg-white">
+            <img src="/seaman.jpeg" alt="SEAMAN Logo" className="size-10 rounded-md object-contain" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate font-semibold leading-tight text-white">{profile?.company || company.name}</p>
-            <p className="truncate text-xs text-slate-400">
+            <p className="truncate font-semibold leading-tight text-ink">{profile?.company || company.name}</p>
+            <p className="truncate text-xs text-slate-500">
               {profile?.financialYear?.from
                 ? `Fin. year ${fmtDate(profile.financialYear.from)} – ${fmtDate(profile.financialYear.to)}`
                 : `Fin. year ${company.finYear}`}
@@ -60,18 +60,18 @@ export default function Sidebar({ open, onNavigate }) {
           </div>
           <ChevronDown
             size={16}
-            className={`shrink-0 text-slate-400 transition-transform ${accountOpen ? "rotate-180" : ""}`}
+            className={`shrink-0 text-slate-500 transition-transform ${accountOpen ? "rotate-180" : ""}`}
           />
         </button>
 
                 {accountOpen && (
           <div
             role="menu"
-            className="absolute inset-x-3 top-full z-10 mt-1 rounded-md border border-white/10 bg-ink-soft p-1 shadow-lg"
+            className="absolute inset-x-3 top-full z-10 mt-1 rounded-md border border-stone-200 bg-white p-1 shadow-lg"
           >
             <div className="px-3 py-2">
-              <p className="truncate text-sm font-medium text-white">{user?.username}</p>
-              <p className="truncate text-xs text-slate-400">Client ID {user?.clientId}</p>
+              <p className="truncate text-sm font-medium text-ink">{user?.username}</p>
+              <p className="truncate text-xs text-slate-500">Client ID {user?.clientId}</p>
             </div>
             <NavLink
               to="/profile"
@@ -80,7 +80,7 @@ export default function Sidebar({ open, onNavigate }) {
                 setAccountOpen(false);
                 onNavigate?.();
               }}
-              className="flex w-full items-center gap-2 rounded border-t border-white/10 px-3 py-2 text-left text-sm text-slate-200 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-brass"
+              className="flex w-full items-center gap-2 rounded border-t border-stone-100 px-3 py-2 text-left text-sm text-slate-700 hover:bg-stone-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
             >
               <Building2 size={16} />
               Company profile
@@ -88,7 +88,7 @@ export default function Sidebar({ open, onNavigate }) {
             <button
               role="menuitem"
               onClick={logout}
-              className="flex w-full items-center gap-2 rounded border-t border-white/10 px-3 py-2 text-left text-sm text-slate-200 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-brass"
+              className="flex w-full items-center gap-2 rounded border-t border-stone-100 px-3 py-2 text-left text-sm text-slate-700 hover:bg-stone-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
             >
               <LogOut size={16} />
               Sign out
@@ -109,8 +109,8 @@ export default function Sidebar({ open, onNavigate }) {
                 end
                 onClick={onNavigate}
                 className={({ isActive }) =>
-                  `mb-1 flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-brass ${
-                    isActive ? "bg-tide text-white" : "text-white hover:bg-white/5"
+                  `mb-1 flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-tide ${
+                    isActive ? "bg-red-50 text-tide-dark" : "text-slate-700 hover:bg-stone-50 hover:text-ink"
                   }`
                 }
               >
@@ -126,14 +126,14 @@ export default function Sidebar({ open, onNavigate }) {
               <button
                 onClick={() => setExpanded(isOpen ? null : group.key)}
                 aria-expanded={isOpen}
-                className="flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm font-medium text-white hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-brass"
+                className="flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-stone-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
               >
                 {group.label}
                 <ChevronDown size={16} className={`transition-transform ${isOpen ? "rotate-180" : ""}`} />
               </button>
 
               {isOpen && (
-                <ul className="mt-1 ml-4 space-y-0.5 border-l border-white/10 pl-3">
+                <ul className="mt-1 ml-4 space-y-0.5 border-l border-stone-200 pl-3">
                   {group.children.length === 0 && (
                     <li className="px-3 py-2 text-sm text-slate-500">No items added yet</li>
                   )}
@@ -143,8 +143,8 @@ export default function Sidebar({ open, onNavigate }) {
                         to={item.path}
                         onClick={onNavigate}
                         className={({ isActive }) =>
-                          `block rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-brass ${
-                            isActive ? "bg-tide text-white" : "text-slate-300 hover:bg-white/5 hover:text-white"
+                          `block rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-tide ${
+                            isActive ? "bg-red-50 font-medium text-tide-dark" : "text-slate-600 hover:bg-stone-50 hover:text-ink"
                           }`
                         }
                       >

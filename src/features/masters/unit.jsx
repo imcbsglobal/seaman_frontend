@@ -1,20 +1,20 @@
-import MasterPage from "../../shared/MasterPage";
+import MasterPageNew from "../../shared/MasterPageNew";
 
 const columns = [
-  { key: "code", label: "Code" },
-  { key: "name", label: "Unit Name" },
+  { key: "code", label: "Code", sortable: true },
+  { key: "name", label: "Unit Name", sortable: true },
 ];
 
 const fields = [
-  { name: "code", label: "Code", required: true, maxLength: 20, upper: true, placeholder: "KG" },
-  { name: "name", label: "Unit Name", required: true, placeholder: "Kilogram", wide: true },
+  { name: "code", label: "Code", required: true, maxLength: 20, type: "text", placeholder: "KG" },
+  { name: "name", label: "Unit Name", required: true, type: "text", placeholder: "Kilogram" },
 ];
 
 const defaults = { code: "", name: "" };
 
 export default function UnitMaster() {
   return (
-    <MasterPage
+    <MasterPageNew
       title="Unit Master"
       description="Units of measurement for cargo weight and dimensions."
       noun="unit"

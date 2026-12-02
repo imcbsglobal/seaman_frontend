@@ -1,16 +1,71 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap");
 
 @theme {
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --color-ink: #0e2233;
-  --color-ink-soft: #17344b;
-  --color-tide: #1f8a8a;
-  --color-tide-dark: #176d6d;
-  --color-foam: #f3f6f7;
-  --color-brass: #c8963e;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #1c1917;
+  --color-ink-soft: #332322;
+  --color-tide: #bd171e;
+  --color-tide-dark: #991219;
+  --color-foam: #faf9f7;
+  --color-brass: #c98627;
+
+  --color-slate-50: #faf9f7;
+  --color-slate-100: #f3f1ef;
+  --color-slate-200: #e8e4e0;
+  --color-slate-300: #d7d1cb;
+  --color-slate-400: #aaa19a;
+  --color-slate-500: #7c746e;
+  --color-slate-600: #625a54;
+  --color-slate-700: #4b4540;
+  --color-slate-800: #292522;
+  --color-slate-900: #1c1917;
+  --color-slate-950: #12100f;
+
+  --color-red-50: #fff3f2;
+  --color-red-100: #ffe3e1;
+  --color-red-200: #f6c6c4;
+  --color-red-300: #eba09e;
+  --color-red-400: #d95f62;
+  --color-red-500: #c9363c;
+  --color-red-600: #bd171e;
+  --color-red-700: #991219;
+  --color-red-800: #7c1419;
+  --color-red-900: #64151a;
+  --color-red-950: #38090c;
+}
+
+html {
+  background-color: var(--color-foam);
 }
 
 body {
-  @apply bg-foam text-slate-800 antialiased;
+  @apply bg-foam font-sans text-slate-800 antialiased;
+  min-width: 320px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  letter-spacing: -0.025em;
+}
+
+::selection {
+  background: #f6c6c4;
+  color: #1c1917;
+}
+
+* {
+  scrollbar-color: #d7d1cb transparent;
+  scrollbar-width: thin;
 }

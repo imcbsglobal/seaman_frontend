@@ -1,17 +1,17 @@
-import MasterPage from "../../shared/MasterPage";
+import MasterPageNew from "../../shared/MasterPageNew";
 
 const columns = [
-  { key: "code", label: "Code" },
-  { key: "name", label: "Tax Name" },
+  { key: "code", label: "Code", sortable: true },
+  { key: "name", label: "Tax Name", sortable: true },
   { key: "tax_type", label: "Type" },
   { key: "gst", label: "GST (%)" },
   { key: "status", label: "Status" },
 ];
 
 const fields = [
-  { name: "code", label: "Code", required: true, maxLength: 20, upper: true, placeholder: "GST18" },
-  { name: "name", label: "Tax Name", required: true, maxLength: 100, placeholder: "GST 18%", wide: true },
-  { name: "tax_type", label: "Tax Type", maxLength: 50, placeholder: "GST" },
+  { name: "code", label: "Code", required: true, maxLength: 20, type: "text", placeholder: "GST18" },
+  { name: "name", label: "Tax Name", required: true, maxLength: 100, type: "text", placeholder: "GST 18%" },
+  { name: "tax_type", label: "Tax Type", maxLength: 50, type: "text", placeholder: "GST" },
   
   // Tax components for India
   {
@@ -52,9 +52,9 @@ const fields = [
     hint: "Total GST rate",
   },
   
-  { name: "cal_method", label: "Calculation Method", required: true, placeholder: "PERCENTAGE" },
-  { name: "description", label: "Description", placeholder: "Tax details", wide: true },
-  { name: "status", label: "Status", placeholder: "ACTIVE", wide: true },
+  { name: "cal_method", label: "Calculation Method", required: true, type: "text", placeholder: "PERCENTAGE" },
+  { name: "description", label: "Description", type: "text", placeholder: "Tax details" },
+  { name: "status", label: "Status", type: "text", placeholder: "ACTIVE" },
 ];
 
 const defaults = {
@@ -72,7 +72,7 @@ const defaults = {
 
 export default function TaxMaster() {
   return (
-    <MasterPage
+    <MasterPageNew
       title="Tax Master"
       description="Tax rates and components (GST, VAT, etc.) applied to items and invoices."
       noun="tax"

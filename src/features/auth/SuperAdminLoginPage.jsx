@@ -31,16 +31,16 @@ export default function SuperAdminLoginPage() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      <div className="hidden flex-col justify-between bg-ink p-12 text-white lg:flex">
+      <div className="hidden flex-col justify-between border-r border-slate-200 bg-white p-12 text-ink lg:flex">
         <div className="flex items-center gap-3">
-          <div className="grid size-10 place-items-center rounded-md bg-brass text-ink">
+          <div className="grid size-10 place-items-center rounded-md bg-red-50 text-tide">
             <ShieldCheck size={22} />
           </div>
           <span className="text-lg font-semibold">Seaman Shipping</span>
         </div>
         <div>
           <h1 className="max-w-md text-4xl font-semibold leading-tight">Super admin console.</h1>
-          <p className="mt-4 max-w-md text-slate-300">Manage clients, licences and user access.</p>
+          <p className="mt-4 max-w-md text-slate-600">Manage clients, licences and user access.</p>
         </div>
         <span />
       </div>

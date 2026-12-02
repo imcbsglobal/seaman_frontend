@@ -1,22 +1,22 @@
-import MasterPage from "../../shared/MasterPage";
+import MasterPageNew from "../../shared/MasterPageNew";
 
 const columns = [
-  { key: "code", label: "Code" },
-  { key: "name", label: "Name" },
+  { key: "code", label: "Code", sortable: true },
+  { key: "name", label: "Name", sortable: true },
   { key: "print_description", label: "Print Description" },
 ];
 
 const fields = [
-  { name: "code", label: "Code", required: true, maxLength: 20, upper: true, placeholder: "BILL001" },
-  { name: "name", label: "Name", required: true, placeholder: "Service Name", wide: true },
-  { name: "print_description", label: "Print Description", placeholder: "Description for print", wide: true },
+  { name: "code", label: "Code", required: true, maxLength: 20, type: "text", placeholder: "BILL001" },
+  { name: "name", label: "Name", required: true, type: "text", placeholder: "Service Name" },
+  { name: "print_description", label: "Print Description", type: "text", placeholder: "Description for print" },
 ];
 
 const defaults = { code: "", name: "", print_description: "" };
 
 export default function BillingItemMaster() {
   return (
-    <MasterPage
+    <MasterPageNew
       title="Billing Item Master"
       description="Billing items used for creating invoices and quotations."
       noun="billing item"

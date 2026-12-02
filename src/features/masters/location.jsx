@@ -1,22 +1,22 @@
-import MasterPage from "../../shared/MasterPage";
+import MasterPageNew from "../../shared/MasterPageNew";
 
 const columns = [
-  { key: "code", label: "UN Code" },
-  { key: "name", label: "Location Name" },
+  { key: "code", label: "UN Code", sortable: true },
+  { key: "name", label: "Location Name", sortable: true },
   { key: "location", label: "Location Details" },
 ];
 
 const fields = [
-  { name: "code", label: "UN Code", required: true, maxLength: 20, upper: true, placeholder: "USNYC" },
-  { name: "name", label: "Location Name", required: true, placeholder: "New York", wide: true },
-  { name: "location", label: "Location Details", placeholder: "Port/Location information", wide: true },
+  { name: "code", label: "UN Code", required: true, maxLength: 20, type: "text", placeholder: "USNYC" },
+  { name: "name", label: "Location Name", required: true, type: "text", placeholder: "New York" },
+  { name: "location", label: "Location Details", type: "text", placeholder: "Port/Location information" },
 ];
 
 const defaults = { code: "", name: "", location: "" };
 
 export default function LocationMaster() {
   return (
-    <MasterPage
+    <MasterPageNew
       title="Location Master"
       description="Ports, cities, and locations used in sea and air freight."
       noun="location"

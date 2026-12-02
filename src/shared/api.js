@@ -15,7 +15,7 @@ export async function apiFetch(path, options = {}) {
     token = undefined;
   }
 
-  const base = path.startsWith("/masters/") ? API_ROOT : API_URL;
+  const base = path.startsWith("/masters/") || path.startsWith("/transactions/") ? API_ROOT : API_URL;
   const res = await fetch(`${base}${path}`, {
     ...options,
     headers: {
