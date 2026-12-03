@@ -436,7 +436,7 @@ export default function LoginPage() {
             <img src="/seaman.jpeg" alt="" className="h-8 w-auto" />
           </span>
           <div>
-            <p className="text-base font-semibold leading-tight">Seaman Shipping</p>
+            <p className="text-base font-semibold leading-tight">Seaman Shipping LLC</p>
             <p className="text-xs text-slate-300">Global freight management</p>
           </div>
         </div>
