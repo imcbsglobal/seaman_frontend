@@ -45,10 +45,10 @@ export default function Sidebar({ open, onNavigate }) {
           onClick={() => setAccountOpen((o) => !o)}
           aria-haspopup="menu"
           aria-expanded={accountOpen}
-          className="flex w-full items-center gap-3 px-5 py-5 text-left hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-tide"
+          className="flex w-full items-center gap-3 px-5 py-5 text-left hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-tide transition-colors"
         >
-          <div className="grid size-10 shrink-0 place-items-center rounded-md bg-white">
-            <img src="/seaman.jpeg" alt="SEAMAN Logo" className="size-10 rounded-md object-contain" />
+          <div className="flex-shrink-0 rounded-lg bg-white p-1 shadow-sm">
+            <img src="/seaman.jpeg" alt="SEAMAN Logo" className="h-8 w-8 object-contain" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate font-semibold leading-tight text-ink">{profile?.company || company.name}</p>
