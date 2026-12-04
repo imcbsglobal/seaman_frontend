@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { LayoutDashboard } from "lucide-react";
+import { LayoutDashboard, Ship, Clipboard, FileText, Settings, Package, DollarSign, TrendingUp, MapPin, Anchor, Plane, Box, Users, BarChart3, Briefcase, Container, Tag, PieChart, Truck, Grid3x3, Database } from "lucide-react";
 import PageHeader from "../shared/PageHeader";
 
 // A real page lives in src/features/<slug>/index.jsx (default export).
@@ -13,34 +13,36 @@ const groups = [
   {
     key: "seaexport",
     label: "Sea Export",
+    icon: Ship,
     items: [
-      ["quotation", "Quotation"],
-      ["sea-export", "Booking"],
+      ["quotation", "Quotation", FileText],
+      ["sea-export", "Booking", Briefcase],
       
     ],
   },
   {
     key: "master",
     label: "Master",
-    icon: "📋",
+    icon: Clipboard,
     items: [
-      ["masters/currency", "Currency"],
-      ["masters/tax", "Tax"],
-      ["masters/billingitem", "Billing Item"],
-      ["masters/vessel", "Vessel"],
-      ["masters/location", "Location"],
-      ["masters/unit", "Unit"],
-      ["masters/port", "Port"],
-      ["masters/airport", "Airport"],
-      ["masters/flight", "Flight"],
-      ["masters/cargosize", "Cargo Size"],
-      ["masters/cargotype", "Cargo Type"],
-      ["masters/line", "Line"],
-      ["masters/customer", "Customer"],
+      ["masters/currency", "Currency", DollarSign],
+      ["masters/tax", "Tax", TrendingUp],
+      ["masters/billingitem", "Billing Item", Tag],
+      ["masters/vessel", "Vessel", Container],
+      ["masters/location", "Location", MapPin],
+      ["masters/unit", "Unit", Grid3x3],
+      ["masters/port", "Port", Anchor],
+      ["masters/airport", "Airport", Plane],
+      ["masters/flight", "Flight", Truck],
+      ["masters/cargosize", "Cargo Size", Box],
+      ["masters/cargotype", "Cargo Type", Package],
+      ["masters/line", "Line", Ship],
+      ["masters/customer", "Customer", Users],
+      ["masters/user", "User", Database],
     ],
   },
-  { key: "report", label: "Report", items: [] },
-  { key: "utility", label: "Utility", items: [] },
+  { key: "report", label: "Report", icon: BarChart3, items: [] },
+  { key: "utility", label: "Utility", icon: Settings, items: [] },
 ];
 
 function placeholder(label) {
@@ -59,7 +61,7 @@ export const menu = groups.map((g) => ({
   label: g.label,
   path: g.path,
   icon: g.icon,
-  children: g.items ? g.items.map(([slug, label]) => ({ label, path: `/${g.key}/${slug}` })) : [],
+  children: g.items ? g.items.map(([slug, label, icon]) => ({ label, path: `/${g.key}/${slug}`, icon })) : [],
 }));
 
 // Router
@@ -71,7 +73,7 @@ export const routes = groups.flatMap((g) => {
   
   if (g.key === "master") {
     // Special handling for master pages
-    return g.items.map(([slug, label]) => {
+    return g.items.map(([slug, label, icon]) => {
       const masterName = slug.split("/")[1]; // Extract filename from "masters/currency"
       
       // Try to load from masters folder
@@ -90,7 +92,7 @@ export const routes = groups.flatMap((g) => {
   }
   
   // Regular handling for other pages
-  return g.items.map(([slug, label]) => {
+  return g.items.map(([slug, label, icon]) => {
     const load = pages[`./${slug}/index.jsx`];
     return { path: `${g.key}/${slug}`, Page: load ? lazy(load) : placeholder(label) };
   });

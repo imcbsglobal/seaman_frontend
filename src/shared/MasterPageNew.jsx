@@ -57,69 +57,79 @@ function MasterForm({ title, fields, initial, onClose, onSave, loading }) {
 
   return (
     <Modal title={title} onClose={onClose}>
-      <div className="space-y-4">
+      <div className="space-y-2">
         {errors.form && (
-          <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700">
+          <div className="rounded-lg bg-red-50 border border-red-200 p-2 text-xs text-red-700 mb-2">
             {errors.form}
           </div>
         )}
 
-        {fields.map(field => {
-          if (field.type === 'checkbox') {
+        <div className="grid grid-cols-2 gap-2">
+          {fields.map(field => {
+            if (field.type === 'checkbox') {
+              return (
+                <div key={field.name} className="col-span-2">
+                  <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={!!values[field.name]}
+                      onChange={e => handleChange(field.name, e.target.checked)}
+                      className="size-3.5 rounded border-slate-300"
+                    />
+                    {field.label}
+                  </label>
+                </div>
+              );
+            }
+
+            if (field.type === 'dropdown') {
+              return (
+                <div key={field.name} className={field.wide ? 'col-span-2' : 'col-span-1'}>
+                  <Dropdown
+                    label={field.label}
+                    options={field.options}
+                    value={values[field.name] || ''}
+                    onChange={value => handleChange(field.name, value)}
+                    error={errors[field.name]}
+                    required={field.required}
+                  />
+                </div>
+              );
+            }
+
             return (
-              <label key={field.name} className="flex items-center gap-2 text-sm font-medium text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={!!values[field.name]}
-                  onChange={e => handleChange(field.name, e.target.checked)}
-                  className="size-4 rounded border-slate-300"
+              <div key={field.name} className={field.wide ? 'col-span-2' : 'col-span-1'}>
+                <Input
+                  label={field.label}
+                  type={field.type || 'text'}
+                  value={values[field.name] || ''}
+                  onChange={e => handleChange(field.name, e.target.value)}
+                  error={errors[field.name]}
+                  hint={field.hint}
+                  required={field.required}
+                  maxLength={field.maxLength}
+                  placeholder={field.placeholder}
+                  showPasswordToggle={field.showPasswordToggle}
+                  capitalizeFullName={field.capitalizeFullName}
                 />
-                {field.label}
-              </label>
+              </div>
             );
-          }
+          })}
+        </div>
 
-          if (field.type === 'dropdown') {
-            return (
-              <Dropdown
-                key={field.name}
-                label={field.label}
-                options={field.options}
-                value={values[field.name] || ''}
-                onChange={value => handleChange(field.name, value)}
-                error={errors[field.name]}
-                required={field.required}
-              />
-            );
-          }
-
-          return (
-            <Input
-              key={field.name}
-              label={field.label}
-              type={field.type || 'text'}
-              value={values[field.name] || ''}
-              onChange={e => handleChange(field.name, e.target.value)}
-              error={errors[field.name]}
-              hint={field.hint}
-              required={field.required}
-              maxLength={field.maxLength}
-              placeholder={field.placeholder}
-            />
-          );
-        })}
-
-        <div className="flex justify-end gap-2 pt-4">
+        <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 mt-3">
           <Button
             variant={BUTTON_VARIANTS.SECONDARY}
             onClick={onClose}
             disabled={loading}
+            size="sm"
           >
             Cancel
           </Button>
           <Button
             loading={loading}
             onClick={handleSubmit}
+            size="sm"
           >
             Save
           </Button>
@@ -240,19 +250,54 @@ export default function MasterPageNew({
         )}
 
         {/* Table Only - No outer container */}
-        <Table
-          columns={columns}
-          data={data}
-          loading={loading}
-          searchable={true}
-          sortable
-          paginated
-          onRowClick={row => setEditing(row)}
-          emptyState={{
-            title: `No ${noun}s found`,
-            description: `Create your first ${noun} to get started`,
-          }}
-        />
+        <div className="space-y-3">
+          <Table
+            columns={[
+              ...columns,
+              {
+                key: 'actions',
+                label: 'Actions',
+                sortable: false,
+                width: 'w-24',
+              },
+            ]}
+            data={data.map(item => ({
+              ...item,
+              actions: item, // Pass the entire row for action handlers
+            }))}
+            loading={loading}
+            searchable={true}
+            sortable
+            paginated
+            emptyState={{
+              title: `No ${noun}s found`,
+              description: `Create your first ${noun} to get started`,
+            }}
+            renderCell={(value, key, row) => {
+              if (key === 'actions') {
+                return (
+                  <div className="flex gap-1" onClick={e => e.stopPropagation()}>
+                    <button
+                      onClick={() => setEditing(value)}
+                      className="inline-flex items-center justify-center rounded bg-blue-50 p-1.5 text-blue-600 hover:bg-blue-100 transition-colors"
+                      title="Edit"
+                    >
+                      <Pencil size={16} />
+                    </button>
+                    <button
+                      onClick={() => setDeleteConfirm(value)}
+                      className="inline-flex items-center justify-center rounded bg-red-50 p-1.5 text-red-600 hover:bg-red-100 transition-colors"
+                      title="Delete"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                );
+              }
+              return value;
+            }}
+          />
+        </div>
       </div>
 
       {/* Edit Form Modal */}

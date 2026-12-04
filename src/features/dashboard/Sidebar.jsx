@@ -109,7 +109,7 @@ export default function Sidebar({ open, onNavigate }) {
                 end
                 onClick={onNavigate}
                 className={({ isActive }) =>
-                  `mb-1 flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-tide ${
+                  `mb-1 flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-bold focus-visible:outline-2 focus-visible:outline-tide ${
                     isActive ? "bg-red-50 text-tide-dark" : "text-slate-700 hover:bg-stone-50 hover:text-ink"
                   }`
                 }
@@ -126,9 +126,12 @@ export default function Sidebar({ open, onNavigate }) {
               <button
                 onClick={() => setExpanded(isOpen ? null : group.key)}
                 aria-expanded={isOpen}
-                className="flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-stone-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
+                className="flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm font-bold text-slate-700 hover:bg-stone-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
               >
-                {group.label}
+                <div className="flex items-center gap-2.5">
+                  {group.icon && <group.icon size={16} />}
+                  <span className="font-bold">{group.label}</span>
+                </div>
                 <ChevronDown size={16} className={`transition-transform ${isOpen ? "rotate-180" : ""}`} />
               </button>
 
@@ -143,11 +146,12 @@ export default function Sidebar({ open, onNavigate }) {
                         to={item.path}
                         onClick={onNavigate}
                         className={({ isActive }) =>
-                          `block rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-tide ${
-                            isActive ? "bg-red-50 font-medium text-tide-dark" : "text-slate-600 hover:bg-stone-50 hover:text-ink"
+                          `flex items-center gap-2 rounded-md px-3 py-2 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-tide ${
+                            isActive ? "bg-red-50 text-tide-dark" : "text-slate-600 hover:bg-stone-50 hover:text-ink"
                           }`
                         }
                       >
+                        {item.icon && <item.icon size={14} className="flex-shrink-0" />}
                         {item.label}
                       </NavLink>
                     </li>

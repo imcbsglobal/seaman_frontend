@@ -11,6 +11,7 @@ import CargoSizeMaster from "./cargosize";
 import CargoTypeMaster from "./cargotype";
 import LineMaster from "./line";
 import CustomerMaster from "./customer";
+import UserMaster from "./user";
 
 export {
   CurrencyMaster,
@@ -26,4 +27,5 @@ export {
   CargoTypeMaster,
   LineMaster,
   CustomerMaster,
+  UserMaster,
 };

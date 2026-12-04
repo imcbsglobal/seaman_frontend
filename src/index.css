@@ -7,10 +7,10 @@
   --color-ink-soft: #332322;
   --color-tide: #bd171e;
   --color-tide-dark: #991219;
-  --color-foam: #faf9f7;
+  --color-foam: #ffffff;
   --color-brass: #c98627;
 
-  --color-slate-50: #faf9f7;
+  --color-slate-50: #ffffff;
   --color-slate-100: #f3f1ef;
   --color-slate-200: #e8e4e0;
   --color-slate-300: #d7d1cb;
@@ -57,7 +57,39 @@ h1,
 h2,
 h3,
 h4 {
+  @apply font-bold;
   letter-spacing: -0.025em;
+}
+
+/* Page headings - make them bold */
+h1 {
+  @apply font-bold;
+}
+
+h2 {
+  @apply font-bold;
+}
+
+h3 {
+  @apply font-bold;
+}
+
+/* Menu and submenu styling */
+.sidebar-menu-group,
+[role="menuitem"],
+nav a[class*="font-medium"] {
+  @apply font-semibold;
+}
+
+/* Table headers styling */
+table thead tr,
+thead {
+  @apply bg-slate-100;
+}
+
+table thead th,
+th {
+  @apply font-bold bg-slate-100 text-slate-700;
 }
 
 ::selection {

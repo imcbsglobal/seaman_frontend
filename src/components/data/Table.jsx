@@ -22,6 +22,7 @@ export default function Table({
   initialPageSize = DEFAULT_PAGE_SIZE,
   onRowClick,
   onSelectionChange,
+  renderCell, // Custom cell renderer: (value, key, row) => ReactNode
   emptyState,
   className = '',
   dense = false,
@@ -154,9 +155,9 @@ export default function Table({
               <table className="w-full text-left text-sm border-collapse bg-white">
                 {/* Header */}
                 <thead className="sticky top-0 z-10">
-                  <tr className="border-b border-slate-200 bg-slate-50">
+                  <tr className="border-b border-slate-200 bg-slate-200">
                     {selectable && (
-                      <th className={`${cellPadding} ${rowHeight} w-10 font-semibold text-slate-900 text-xs uppercase tracking-wide`}>
+                      <th className={`${cellPadding} ${rowHeight} w-10 font-bold text-slate-900 text-xs uppercase tracking-wide`}>
                         <input
                           type="checkbox"
                           checked={selectedRows.size === paginatedData.length && paginatedData.length > 0}
@@ -169,7 +170,7 @@ export default function Table({
                       <th
                         key={col.key}
                         onClick={() => col.sortable && sortable && handleSort(col.key)}
-                        className={`${cellPadding} ${rowHeight} font-semibold text-slate-900 text-xs uppercase tracking-wide ${
+                        className={`${cellPadding} ${rowHeight} font-bold text-slate-900 text-xs uppercase tracking-wide ${
                           col.sortable && sortable ? 'cursor-pointer hover:text-slate-700 transition-colors' : ''
                         } ${col.width || ''}`}
                       >
@@ -212,7 +213,10 @@ export default function Table({
                       )}
                       {columns.map(col => (
                         <td key={col.key} className={`${cellPadding} ${rowHeight} text-slate-700`}>
-                          {formatTableValue(row[col.key])}
+                          {renderCell 
+                            ? renderCell(row[col.key], col.key, row)
+                            : formatTableValue(row[col.key])
+                          }
                         </td>
                       ))}
                     </tr>

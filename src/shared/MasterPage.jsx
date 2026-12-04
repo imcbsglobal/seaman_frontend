@@ -207,10 +207,10 @@ export default function MasterPage({ title, description, noun, endpoint, columns
 
       <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-slate-500">
+          <thead className="bg-slate-200">
             <tr>
               {columns.map((c) => (
-                <th key={c.key} className="px-4 py-2.5 font-medium">
+                <th key={c.key} className="px-4 py-2.5 font-bold text-slate-900">
                   {c.label}
                 </th>
               ))}

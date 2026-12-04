@@ -287,14 +287,14 @@ export default function UsersPage() {
 
       <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-slate-500">
+          <thead className="bg-slate-200">
             <tr>
-              <th className="px-4 py-2.5 font-medium">Client ID</th>
-              <th className="px-4 py-2.5 font-medium">Company</th>
-              <th className="px-4 py-2.5 font-medium">Username</th>
-              <th className="px-4 py-2.5 font-medium">Password</th>
-              <th className="px-4 py-2.5 font-medium">Status</th>
-              <th className="px-4 py-2.5 font-medium">Created</th>
+              <th className="px-4 py-2.5 font-bold text-slate-900">Client ID</th>
+              <th className="px-4 py-2.5 font-bold text-slate-900">Company</th>
+              <th className="px-4 py-2.5 font-bold text-slate-900">Username</th>
+              <th className="px-4 py-2.5 font-bold text-slate-900">Password</th>
+              <th className="px-4 py-2.5 font-bold text-slate-900">Status</th>
+              <th className="px-4 py-2.5 font-bold text-slate-900">Created</th>
               <th className="px-4 py-2.5" />
             </tr>
           </thead>

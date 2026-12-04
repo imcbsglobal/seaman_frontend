@@ -343,7 +343,7 @@ function BrandPanel() {
           <span className="rounded-md bg-white p-1.5 shadow-lg shadow-black/30">
             <img src="/seaman.jpeg" alt="" className="h-9 w-auto" />
           </span>
-          <span className="text-lg font-semibold tracking-tight">Seaman Shipping</span>
+          <span className="text-lg font-semibold tracking-tight">Seaman Shipping LLC</span>
         </div>
 
         <h1 className="mt-14 max-w-md text-5xl font-bold leading-[1.08] tracking-tight">
