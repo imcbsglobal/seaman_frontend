@@ -4,24 +4,57 @@ async function post(path, body) {
   // Demo mode: no backend configured yet.
   if (!API_URL) {
     await new Promise((r) => setTimeout(r, 500));
-    return { token: "demo-token", user: { username: body.username, clientId: body.client_id, role: body.client_id ? "user" : "superadmin" } };
+    return {
+      access_token: "demo-access-token",
+      refresh_token: "demo-refresh-token",
+      user: {
+        username: body.username,
+        clientId: body.client_id,
+        role: body.client_id ? "user" : "superadmin",
+      },
+    };
   }
 
-  const res = await fetch(`${API_URL}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  try {
+    const res = await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
 
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.detail || data.message || "Login failed. Check your details and try again.");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.detail || data.message || "Request failed.");
+    }
+    return data;
+  } finally {
+    // Clear sensitive data from memory after request completes
+    if (body && typeof body === "object") {
+      if (body.password) {
+        body.password = "";
+      }
+    }
   }
-  return data; // { token, user }
 }
 
-export const loginRequest = ({ clientId, username, password }) =>
-  post("/login/", { client_id: clientId, username, password });
+export const loginRequest = ({ clientId, username, password }) => {
+  const payload = { client_id: clientId, username, password };
+  return post("/login/", payload).finally(() => {
+    payload.password = "";
+  });
+};
 
-export const superLoginRequest = ({ username, password }) =>
-  post("/superadmin/login/", { username, password });
+export const superLoginRequest = ({ username, password }) => {
+  const payload = { username, password };
+  return post("/superadmin/login/", payload).finally(() => {
+    payload.password = "";
+  });
+};
+
+/**
+ * Refresh the access token using a refresh token.
+ * Returns new access_token and refresh_token (old refresh token is invalidated).
+ */
+export const refreshTokenRequest = (refreshToken) => {
+  return post("/refresh/", { refresh_token: refreshToken });
+};
