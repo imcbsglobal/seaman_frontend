@@ -67,6 +67,7 @@ export function AuthProvider({ children }) {
         session,
         user: session?.user,
         company: session?.company,
+        currencyCode: session?.company?.currencyCode,
         updateCompany,
         login,
         superLogin,

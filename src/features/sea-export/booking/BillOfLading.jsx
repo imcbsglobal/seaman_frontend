@@ -1,4 +1,4 @@
-import { company } from "../../shared/company";
+import { company } from "../../../shared/company";
 
 // Standard wording is hard to read on the old printout. Check it against your real BL form.
 const CLAUSE =

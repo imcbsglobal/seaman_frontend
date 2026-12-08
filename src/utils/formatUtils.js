@@ -7,28 +7,53 @@ import { EMPTY_VALUE_DISPLAY } from './constants';
 
 /**
  * Format currency with symbol
+ * Supports all currencies from Financial Year API country-wise settings.
  * @param {number} amount - Amount to format
  * @param {string} currency - Currency code (USD, INR, EUR, etc.)
  * @param {number} decimals - Number of decimal places
  * @returns {string} Formatted currency
  */
-export function formatCurrency(amount, currency = 'USD', decimals = 2) {
+export function formatCurrency(amount, currency = 'INR', decimals = 2) {
   if (amount === null || amount === undefined || amount === '') return EMPTY_VALUE_DISPLAY;
   
   const num = Number(amount);
   if (Number.isNaN(num)) return String(amount);
   
+  // Complete currency symbol mapping from Financial Year API
+  // These are synced from central server's country-wise settings
   const currencySymbols = {
-    USD: '$',
-    EUR: '€',
-    GBP: '£',
-    INR: '₹',
-    JPY: '¥',
-    AUD: 'A$',
-    CAD: 'C$',
-    SGD: 'S$',
-    HKD: 'HK$',
-    CNY: '¥',
+    // Asia-Pacific
+    INR: '₹',  // India
+    USD: '$',  // United States
+    AUD: 'A$', // Australia
+    SGD: 'S$', // Singapore
+    HKD: 'HK$', // Hong Kong
+    JPY: '¥',  // Japan
+    CNY: '¥',  // China
+    
+    // Europe
+    EUR: '€',  // Europe
+    GBP: '£',  // United Kingdom
+    
+    // Americas
+    CAD: 'C$', // Canada
+    
+    // Middle East & Africa
+    AED: 'د.إ', // UAE Dirham
+    SAR: '﷼',   // Saudi Riyal
+    ZAR: 'R',   // South African Rand
+    
+    // Additional
+    THB: '฿',  // Thai Baht
+    MYR: 'RM', // Malaysian Ringgit
+    PHP: '₱',  // Philippine Peso
+    IDR: 'Rp', // Indonesian Rupiah
+    PKR: '₨',  // Pakistani Rupee
+    BDT: '৳',  // Bangladeshi Taka
+    KRW: '₩',  // South Korean Won
+    TWD: 'NT$', // Taiwan Dollar
+    VND: '₫',  // Vietnamese Dong
+    NZD: 'NZ$', // New Zealand Dollar
   };
   
   const symbol = currencySymbols[currency] || currency;

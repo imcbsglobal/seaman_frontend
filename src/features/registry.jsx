@@ -4,7 +4,9 @@ import PageHeader from "../shared/PageHeader";
 
 // A real page lives in src/features/<slug>/index.jsx (default export).
 // Also supports master pages at src/features/masters/<name>.jsx
+// Also supports nested pages at src/features/group/subpage/index.jsx
 const pages = import.meta.glob("./*/index.jsx");
+const nestedPages = import.meta.glob("./*/*/index.jsx");
 const masterPages = import.meta.glob("./masters/*.jsx");
 
 const groups = [
@@ -15,8 +17,8 @@ const groups = [
     label: "Sea Export",
     icon: Ship,
     items: [
-      ["quotation", "Quotation", FileText],
-      ["sea-export", "Booking", Briefcase],
+      ["sea-export/quotation", "Quotation", FileText],
+      ["sea-export/booking", "Booking", Briefcase],
       
     ],
   },
@@ -25,8 +27,6 @@ const groups = [
     label: "Master",
     icon: Clipboard,
     items: [
-      ["masters/currency", "Currency", DollarSign],
-      ["masters/tax", "Tax", TrendingUp],
       ["masters/billingitem", "Billing Item", Tag],
       ["masters/vessel", "Vessel", Container],
       ["masters/location", "Location", MapPin],
@@ -39,6 +39,8 @@ const groups = [
       ["masters/line", "Line", Ship],
       ["masters/customer", "Customer", Users],
       ["masters/user", "User", Database],
+      ["masters/currency", "Currency", DollarSign],
+      ["masters/tax", "Tax", TrendingUp],
     ],
   },
   { key: "report", label: "Report", icon: BarChart3, items: [] },
@@ -91,9 +93,16 @@ export const routes = groups.flatMap((g) => {
     });
   }
   
-  // Regular handling for other pages
+  // Regular handling for other pages (including nested)
   return g.items.map(([slug, label, icon]) => {
-    const load = pages[`./${slug}/index.jsx`];
+    // Try nested pages first (e.g., sea-export/quotation)
+    let load = nestedPages[`./${slug}/index.jsx`];
+    
+    // Fall back to regular pages (e.g., quotation)
+    if (!load) {
+      load = pages[`./${slug}/index.jsx`];
+    }
+    
     return { path: `${g.key}/${slug}`, Page: load ? lazy(load) : placeholder(label) };
   });
 });
