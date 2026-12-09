@@ -37,11 +37,9 @@ function getFullLogoUrl(logoUrl, version = 0) {
 
   let fullUrl = logoUrl;
   if (!/^https?:/.test(logoUrl)) {
-    const apiUrl = import.meta.env.VITE_API_URL;
-    const baseUrl = apiUrl
-      ? apiUrl.replace("/api/auth", "")
-      : `${window.location.protocol}//${window.location.hostname}:8000`;
-    fullUrl = `${baseUrl}${logoUrl}`;
+    const apiUrl = import.meta.env.VITE_API_URL || `${window.location.origin}/api/auth`;
+    const apiRoot = apiUrl.replace(/\/auth\/?$/, "");
+    fullUrl = `${apiRoot}${logoUrl}`;
   }
   return version ? `${fullUrl}${fullUrl.includes("?") ? "&" : "?"}v=${version}` : fullUrl;
 }
