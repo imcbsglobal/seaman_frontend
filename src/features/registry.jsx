@@ -25,26 +25,26 @@ const groups = [
   {
     key: "master",
     label: "Master",
+    path: "/master/customer",
     icon: Clipboard,
+    items: [],
+  },
+  {
+    key: "report",
+    label: "Report",
+    icon: BarChart3,
     items: [
-      ["masters/billingitem", "Billing Item", Tag],
-      ["masters/vessel", "Vessel", Container],
-      ["masters/location", "Location", MapPin],
-      ["masters/unit", "Unit", Grid3x3],
-      ["masters/port", "Port", Anchor],
-      ["masters/airport", "Airport", Plane],
-      ["masters/flight", "Flight", Truck],
-      ["masters/cargosize", "Cargo Size", Box],
-      ["masters/cargotype", "Cargo Type", Package],
-      ["masters/line", "Line", Ship],
-      ["masters/customer", "Customer", Users],
-      ["masters/user", "User", Database],
-      ["masters/currency", "Currency", DollarSign],
-      ["masters/tax", "Tax", TrendingUp],
+      ["reports/quotation", "Quotation", FileText],
     ],
   },
-  { key: "report", label: "Report", icon: BarChart3, items: [] },
-  { key: "utility", label: "Utility", icon: Settings, items: [] },
+  {
+    key: "developer",
+    label: "Developer",
+    icon: Settings,
+    items: [
+      ["developer/clear-data", "Clear Data", Database],
+    ],
+  },
 ];
 
 function placeholder(label) {
@@ -66,31 +66,41 @@ export const menu = groups.map((g) => ({
   children: g.items ? g.items.map(([slug, label, icon]) => ({ label, path: `/${g.key}/${slug}`, icon })) : [],
 }));
 
+// All master pages for the dropdown
+const masterPages_list = [
+  { name: "customer", label: "Customer" },
+  { name: "user", label: "User" },
+  { name: "currency", label: "Currency" },
+  { name: "tax", label: "Tax" },
+  { name: "billingitem", label: "Billing Item" },
+  { name: "vessel", label: "Vessel" },
+  { name: "location", label: "Location" },
+  { name: "unit", label: "Unit" },
+  { name: "port", label: "Port" },
+  { name: "airport", label: "Airport" },
+  { name: "flight", label: "Flight" },
+  { name: "cargosize", label: "Cargo Size" },
+  { name: "cargotype", label: "Cargo Type" },
+  { name: "line", label: "Line" },
+];
+
 // Router
 export const routes = groups.flatMap((g) => {
-  // Skip groups with no items
-  if (!g.items || g.items.length === 0) {
-    return [];
-  }
-  
+  // Special handling for master group - always generate all master routes
   if (g.key === "master") {
-    // Special handling for master pages
-    return g.items.map(([slug, label, icon]) => {
-      const masterName = slug.split("/")[1]; // Extract filename from "masters/currency"
-      
-      // Try to load from masters folder
-      let load;
-      if (masterName === "all") {
-        load = masterPages["./masters/all/index.jsx"];
-      } else {
-        load = masterPages[`./masters/${masterName}.jsx`];
-      }
+    return masterPages_list.map(({ name, label }) => {
+      const load = masterPages[`./masters/${name}.jsx`];
       
       return { 
-        path: `${g.key}/${slug}`, 
+        path: `master/${name}`, 
         Page: load ? lazy(load) : placeholder(label) 
       };
     });
+  }
+
+  // Skip groups with no items
+  if (!g.items || g.items.length === 0) {
+    return [];
   }
   
   // Regular handling for other pages (including nested)
@@ -106,3 +116,6 @@ export const routes = groups.flatMap((g) => {
     return { path: `${g.key}/${slug}`, Page: load ? lazy(load) : placeholder(label) };
   });
 });
+
+// Export master pages list for use in components
+export { masterPages_list };

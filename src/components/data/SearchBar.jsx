@@ -18,7 +18,7 @@ export default function SearchBar({
   };
 
   return (
-    <div className={`flex gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 shadow-sm ${className}`}>
+    <div className={`flex h-10 gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 shadow-sm focus-within:border-tide focus-within:ring-2 focus-within:ring-tide/25 ${className}`}>
       <Search size={16} className="flex-shrink-0 text-slate-400" />
       <input
         type="text"

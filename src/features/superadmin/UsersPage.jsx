@@ -4,9 +4,11 @@ import PageHeader from "../../shared/PageHeader";
 import Modal from "../../shared/Modal";
 import PasswordInput from "../../shared/PasswordInput";
 import { apiFetch } from "../../shared/api";
+import { Button, NotificationContainer, Table } from "../../components";
+import { useNotification } from "../../hooks/useNotification";
+import { FIELD_CONTROL_CLASS, PAGE_WIDTH_CLASS } from "../../utils/uiStyles";
 
-const fieldClass =
-  "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-tide focus:ring-2 focus:ring-tide/25 disabled:bg-slate-100";
+const fieldClass = `${FIELD_CONTROL_CLASS} mt-1.5`;
 
 const detailRows = [
   ["Customer", "company"],
@@ -160,21 +162,21 @@ function AddUserModal({ onClose, onCreated }) {
         )}
 
         <div className="mt-6 flex justify-end gap-2">
-          <button
+          <Button
             type="button"
             onClick={onClose}
-            className="rounded-md border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            variant="secondary"
           >
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
             disabled={!canCreate || saving}
-            className="inline-flex items-center gap-2 rounded-md bg-tide px-4 py-2.5 text-sm font-semibold text-white hover:bg-tide-dark disabled:opacity-60"
+            loading={saving}
+            icon={UserPlus}
           >
-            <UserPlus size={16} />
             {saving ? "Creating…" : "Create user"}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -233,14 +235,14 @@ function PasswordCell({ userId }) {
 
 export default function UsersPage() {
   const [users, setUsers] = useState([]);
-  const [error, setError] = useState("");
   const [adding, setAdding] = useState(false);
+  const { notifications, removeNotification, success, error: showError } = useNotification();
 
   useEffect(() => {
     apiFetch("/superadmin/users/")
       .then(setUsers)
-      .catch((e) => setError(e.message));
-  }, []);
+      .catch((e) => showError(e.message));
+  }, [showError]);
 
   async function toggleActive(u) {
     try {
@@ -249,8 +251,9 @@ export default function UsersPage() {
         body: JSON.stringify({ is_active: !u.isActive }),
       });
       setUsers((list) => list.map((x) => (x.id === u.id ? row : x)));
+      success(`User ${row.isActive ? "enabled" : "disabled"}`);
     } catch (err) {
-      setError(err.message);
+      showError(err.message);
     }
   }
 
@@ -259,80 +262,76 @@ export default function UsersPage() {
     try {
       await apiFetch(`/superadmin/users/${u.id}/`, { method: "DELETE" });
       setUsers((list) => list.filter((x) => x.id !== u.id));
+      success("User deleted");
     } catch (err) {
-      setError(err.message);
+      showError(err.message);
     }
   }
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className={PAGE_WIDTH_CLASS}>
       <PageHeader
         title="Users"
         description="Logins created for licensed clients."
         actions={
-          <button
-            onClick={() => setAdding(true)}
-            className="inline-flex items-center gap-2 rounded-md bg-tide px-4 py-2.5 text-sm font-semibold text-white hover:bg-tide-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tide"
-          >
-            <UserPlus size={16} /> Add user
-          </button>
+          <Button icon={UserPlus} onClick={() => setAdding(true)}>
+            Add user
+          </Button>
         }
       />
 
-      {error && (
-        <p role="alert" className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      )}
-
-      <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-slate-200">
-            <tr>
-              <th className="px-4 py-2.5 font-bold text-slate-900">Client ID</th>
-              <th className="px-4 py-2.5 font-bold text-slate-900">Company</th>
-              <th className="px-4 py-2.5 font-bold text-slate-900">Username</th>
-              <th className="px-4 py-2.5 font-bold text-slate-900">Password</th>
-              <th className="px-4 py-2.5 font-bold text-slate-900">Status</th>
-              <th className="px-4 py-2.5 font-bold text-slate-900">Created</th>
-              <th className="px-4 py-2.5" />
-            </tr>
-          </thead>
-          <tbody>
-            {users.length === 0 && (
-              <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-slate-500">
-                  No users yet. Click "Add user" to create one.
-                </td>
-              </tr>
-            )}
-            {users.map((u) => (
-              <tr key={u.id} className="border-t border-slate-100">
-                <td className="px-4 py-2.5">{u.clientId}</td>
-                <td className="px-4 py-2.5">{u.company || "—"}</td>
-                <td className="px-4 py-2.5 font-medium text-ink">{u.username}</td>
-                <td className="px-4 py-2.5">
-                    <PasswordCell userId={u.id} />
-                </td>
-                <td className="px-4 py-2.5">{u.isActive ? "Active" : "Disabled"}</td>
-                <td className="px-4 py-2.5">{new Date(u.createdAt).toLocaleDateString()}</td>
-                <td className="whitespace-nowrap px-4 py-2.5 text-right">
-                  <button onClick={() => toggleActive(u)} className="mr-3 text-tide-dark hover:underline">
-                    {u.isActive ? "Disable" : "Enable"}
-                  </button>
-                  <button
-                    onClick={() => remove(u)}
-                    aria-label={`Delete ${u.username}`}
-                    className="text-red-600 hover:text-red-800"
-                  >
-                    <Trash2 size={16} className="inline" />
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Table
+        columns={[
+          { key: "clientId", label: "Client ID", sortable: true },
+          { key: "company", label: "Company", sortable: true },
+          { key: "username", label: "Username", sortable: true },
+          { key: "password", label: "Password", sortable: false },
+          { key: "status", label: "Status", sortable: true },
+          { key: "createdAtDisplay", label: "Created", sortable: true },
+          { key: "actions", label: "Actions", sortable: false, width: "w-40" },
+        ]}
+        data={users.map((u) => ({
+          ...u,
+          password: u.id,
+          status: u.isActive ? "Active" : "Disabled",
+          createdAtDisplay: new Date(u.createdAt).toLocaleDateString(),
+          actions: u,
+        }))}
+        searchable
+        sortable
+        paginated
+        emptyState={{
+          title: "No users yet",
+          description: 'Click "Add user" to create one.',
+        }}
+        renderCell={(value, key) => {
+          if (key === "password") return <PasswordCell userId={value} />;
+          if (key === "actions") {
+            return (
+              <div className="flex items-center gap-2 whitespace-nowrap">
+                <Button
+                  type="button"
+                  onClick={() => toggleActive(value)}
+                  variant="secondary"
+                  size="sm"
+                >
+                  {value.isActive ? "Disable" : "Enable"}
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => remove(value)}
+                  aria-label={`Delete ${value.username}`}
+                  variant="danger"
+                  size="sm"
+                  icon={Trash2}
+                >
+                </Button>
+              </div>
+            );
+          }
+          return value || "—";
+        }}
+      />
 
       {adding && (
         <AddUserModal
@@ -340,9 +339,15 @@ export default function UsersPage() {
           onCreated={(row) => {
             setUsers((list) => [row, ...list]);
             setAdding(false);
+            success("User created");
           }}
         />
       )}
+      <NotificationContainer
+        notifications={notifications}
+        onRemove={removeNotification}
+        position="top-right"
+      />
     </div>
   );
 }

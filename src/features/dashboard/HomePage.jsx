@@ -6,6 +6,8 @@ import {
   Zap,
 } from "lucide-react";
 import { Card, PageLayout } from "../../components";
+import PageHeader from "../../shared/PageHeader";
+import { PAGE_WIDTH_CLASS } from "../../utils/uiStyles";
 import { company } from "../../shared/company";
 import { menu } from "../registry";
 import { useAuth } from "../auth/AuthContext";
@@ -37,11 +39,13 @@ export default function HomePage() {
 
   return (
     <PageLayout
+      className={PAGE_WIDTH_CLASS}
       header={
-        <div>
-          <h1 className="text-2xl font-bold text-ink">Welcome back, {user?.username}!</h1>
-          <p className="text-xs text-slate-500 mt-0.5">{company.name}</p>
-        </div>
+        <PageHeader
+          title={`Welcome back, ${user?.username}!`}
+          description={company.name}
+          spacing="none"
+        />
       }
     >
       {/* Statistics Grid */}
@@ -70,7 +74,7 @@ export default function HomePage() {
           <Link
             key={idx}
             to={action.path}
-            className="rounded-lg border border-stone-200 bg-white p-3 text-center text-sm font-semibold text-ink shadow-sm transition-all hover:border-tide hover:text-tide-dark hover:shadow-md"
+            className="rounded-md border border-slate-200 bg-white p-3 text-center text-sm font-semibold text-ink shadow-sm transition-all hover:border-tide hover:text-tide-dark hover:shadow-md"
           >
             {action.label}
           </Link>

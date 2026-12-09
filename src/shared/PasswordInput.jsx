@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
+import { FIELD_CONTROL_CLASS } from "../utils/uiStyles";
 
-const inputClass =
-  "w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 pr-10 text-sm outline-none focus:border-tide focus:ring-2 focus:ring-tide/25 disabled:bg-slate-100";
+const inputClass = `${FIELD_CONTROL_CLASS} pr-10`;
 
 // Password field that is hidden by default, with a show/hide eye button.
 // Accepts the usual input props (name, value, onChange, required, disabled, autoComplete...).

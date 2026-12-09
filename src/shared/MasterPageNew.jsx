@@ -6,9 +6,7 @@ import { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import {
   Button,
-  Card,
   Table,
-  SearchBar,
   Modal,
   Input,
   Dropdown,
@@ -28,7 +26,11 @@ function MasterForm({ title, fields, initial, onClose, onSave, loading }) {
   const [errors, setErrors] = useState({});
 
   const handleChange = (fieldName, value) => {
-    setValues(prev => ({ ...prev, [fieldName]: value }));
+    const field = fields.find(item => item.name === fieldName);
+    const normalizedValue = field?.upper && typeof value === 'string'
+      ? value.toUpperCase()
+      : value;
+    setValues(prev => ({ ...prev, [fieldName]: normalizedValue }));
     // Clear error when user starts typing
     if (errors[fieldName]) {
       setErrors(prev => ({ ...prev, [fieldName]: '' }));
@@ -49,7 +51,13 @@ function MasterForm({ title, fields, initial, onClose, onSave, loading }) {
   const handleSubmit = async () => {
     if (!validate()) return;
     try {
-      await onSave(values);
+      const normalizedValues = fields.reduce((result, field) => {
+        if (field.upper && typeof result[field.name] === 'string') {
+          result[field.name] = result[field.name].toUpperCase();
+        }
+        return result;
+      }, { ...values });
+      await onSave(normalizedValues);
     } catch (err) {
       setErrors({ form: err.message });
     }
@@ -64,7 +72,7 @@ function MasterForm({ title, fields, initial, onClose, onSave, loading }) {
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-4">
           {fields.map(field => {
             if (field.type === 'checkbox') {
               return (
@@ -109,8 +117,8 @@ function MasterForm({ title, fields, initial, onClose, onSave, loading }) {
                   required={field.required}
                   maxLength={field.maxLength}
                   placeholder={field.placeholder}
+                  className={field.upper ? 'uppercase' : ''}
                   showPasswordToggle={field.showPasswordToggle}
-                  capitalizeFullName={field.capitalizeFullName}
                 />
               </div>
             );
@@ -122,14 +130,12 @@ function MasterForm({ title, fields, initial, onClose, onSave, loading }) {
             variant={BUTTON_VARIANTS.SECONDARY}
             onClick={onClose}
             disabled={loading}
-            size="sm"
           >
             Cancel
           </Button>
           <Button
             loading={loading}
             onClick={handleSubmit}
-            size="sm"
           >
             Save
           </Button>
@@ -179,7 +185,7 @@ export default function MasterPageNew({
     };
 
     loadData();
-  }, [endpoint]);
+  }, [endpoint, showError]);
 
   // Save (create or update)
   const handleSave = async (values) => {
@@ -220,7 +226,7 @@ export default function MasterPageNew({
       setDeleteConfirm(null);
       success(`${noun} deleted successfully`);
     } catch (err) {
-      showError(`Failed to delete ${noun}`);
+      showError(`Failed to delete ${noun}: ${err.message}`);
     } finally {
       setDeleting(false);
     }
@@ -228,29 +234,26 @@ export default function MasterPageNew({
 
   return (
     <>
-      <div className="mx-auto max-w-7xl">
-        {/* Header */}
-        <div className="mb-6">
-          <PageHeader
-            title={title}
-            description={description}
-            actions={
-              <Button icon={Plus} onClick={() => setEditing({})}>
-                Add {noun}
-              </Button>
-            }
-          />
-        </div>
+      <div className="mx-auto w-full max-w-7xl">
+        <PageHeader
+          title={title}
+          description={description}
+          actions={
+            <Button icon={Plus} onClick={() => setEditing({})}>
+              Add {noun}
+            </Button>
+          }
+        />
 
         {/* Error Alert */}
         {error && (
-          <div className="mb-4 rounded-lg bg-red-50 border border-red-200 p-4 text-sm text-red-700">
+          <div className="mb-4 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
             {error}
           </div>
         )}
 
         {/* Table Only - No outer container */}
-        <div className="space-y-3">
+        <div className="space-y-4">
           <Table
             columns={[
               ...columns,
@@ -273,24 +276,26 @@ export default function MasterPageNew({
               title: `No ${noun}s found`,
               description: `Create your first ${noun} to get started`,
             }}
-            renderCell={(value, key, row) => {
+            renderCell={(value, key) => {
               if (key === 'actions') {
                 return (
                   <div className="flex gap-1" onClick={e => e.stopPropagation()}>
-                    <button
+                    <Button
                       onClick={() => setEditing(value)}
-                      className="inline-flex items-center justify-center rounded bg-blue-50 p-1.5 text-blue-600 hover:bg-blue-100 transition-colors"
+                      variant="secondary"
+                      size="sm"
+                      icon={Pencil}
                       title="Edit"
                     >
-                      <Pencil size={16} />
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       onClick={() => setDeleteConfirm(value)}
-                      className="inline-flex items-center justify-center rounded bg-red-50 p-1.5 text-red-600 hover:bg-red-100 transition-colors"
+                      variant="danger"
+                      size="sm"
+                      icon={Trash2}
                       title="Delete"
                     >
-                      <Trash2 size={16} />
-                    </button>
+                    </Button>
                   </div>
                 );
               }

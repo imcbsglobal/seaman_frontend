@@ -6,7 +6,6 @@ import { NOTIFICATION_TYPES } from '../../utils/constants';
  * Global Toast Notification Component
  */
 export default function Toast({
-  id,
   type = NOTIFICATION_TYPES.INFO,
   title,
   message,
@@ -31,7 +30,7 @@ export default function Toast({
   const { Icon, color } = icons[type] || icons[NOTIFICATION_TYPES.INFO];
 
   return (
-    <div className={`rounded-lg border ${color} p-4 shadow-md animate-in fade-in slide-in-from-top-2 duration-300`}>
+    <div className={`rounded-md border ${color} p-3 shadow-md animate-in fade-in slide-in-from-top-2 duration-300`}>
       <div className="flex items-start gap-3">
         <Icon size={20} className="flex-shrink-0 mt-0.5" />
         <div className="flex-1">

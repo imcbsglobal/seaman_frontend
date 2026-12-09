@@ -60,7 +60,7 @@ export default function BillOfLading({ job, bl, original = true, originals = 3 }
 
           <div className="flex flex-col">
             <div className="flex h-[34mm] flex-col items-center justify-center border-b border-black px-[2mm] text-center">
-              <p className="text-[10px] font-bold uppercase text-blue-700 underline">{company.name}</p>
+              <p className="text-[10px] font-bold uppercase text-tide-dark underline">{company.name}</p>
               {(company.address ?? []).map((line) => (
                 <p key={line} className="text-[7px]">{line}</p>
               ))}

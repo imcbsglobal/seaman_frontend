@@ -36,16 +36,16 @@ export default function Sidebar({ open, onNavigate }) {
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-stone-200 bg-white text-slate-700 transition-transform lg:static lg:translate-x-0 ${
+      className={`fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-slate-200 bg-white text-slate-700 transition-transform lg:static lg:translate-x-0 ${
         open ? "translate-x-0" : "-translate-x-full"
       }`}
     >
-      <div ref={accountRef} className="relative border-b border-stone-200">
+      <div ref={accountRef} className="relative border-b border-slate-200">
         <button
           onClick={() => setAccountOpen((o) => !o)}
           aria-haspopup="menu"
           aria-expanded={accountOpen}
-          className="flex w-full items-center gap-3 px-5 py-5 text-left hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-tide transition-colors"
+          className="flex w-full items-center gap-3 px-5 py-5 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-tide transition-colors"
         >
           <div className="flex-shrink-0 rounded-lg bg-white p-1 shadow-sm">
             <img src="/seaman.jpeg" alt="SEAMAN Logo" className="h-8 w-8 object-contain" />
@@ -67,7 +67,7 @@ export default function Sidebar({ open, onNavigate }) {
                 {accountOpen && (
           <div
             role="menu"
-            className="absolute inset-x-3 top-full z-10 mt-1 rounded-md border border-stone-200 bg-white p-1 shadow-lg"
+            className="absolute inset-x-3 top-full z-10 mt-1 rounded-md border border-slate-200 bg-white p-1 shadow-lg"
           >
             <div className="px-3 py-2">
               <p className="truncate text-sm font-medium text-ink">{user?.username}</p>
@@ -80,7 +80,7 @@ export default function Sidebar({ open, onNavigate }) {
                 setAccountOpen(false);
                 onNavigate?.();
               }}
-              className="flex w-full items-center gap-2 rounded border-t border-stone-100 px-3 py-2 text-left text-sm text-slate-700 hover:bg-stone-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
+              className="flex w-full items-center gap-2 rounded border-t border-slate-100 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
             >
               <Building2 size={16} />
               Company profile
@@ -88,7 +88,7 @@ export default function Sidebar({ open, onNavigate }) {
             <button
               role="menuitem"
               onClick={logout}
-              className="flex w-full items-center gap-2 rounded border-t border-stone-100 px-3 py-2 text-left text-sm text-slate-700 hover:bg-stone-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
+              className="flex w-full items-center gap-2 rounded border-t border-slate-100 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
             >
               <LogOut size={16} />
               Sign out
@@ -109,8 +109,8 @@ export default function Sidebar({ open, onNavigate }) {
                 end
                 onClick={onNavigate}
                 className={({ isActive }) =>
-                  `mb-1 flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-bold focus-visible:outline-2 focus-visible:outline-tide ${
-                    isActive ? "bg-red-50 text-tide-dark" : "text-slate-700 hover:bg-stone-50 hover:text-ink"
+                  `mb-1 flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-tide ${
+                    isActive ? "bg-red-50 text-tide-dark" : "text-slate-700 hover:bg-slate-50 hover:text-ink"
                   }`
                 }
               >
@@ -126,17 +126,17 @@ export default function Sidebar({ open, onNavigate }) {
               <button
                 onClick={() => setExpanded(isOpen ? null : group.key)}
                 aria-expanded={isOpen}
-                className="flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm font-bold text-slate-700 hover:bg-stone-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
+                className="flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
               >
                 <div className="flex items-center gap-2.5">
                   {group.icon && <group.icon size={16} />}
-                  <span className="font-bold">{group.label}</span>
+                  <span className="font-semibold">{group.label}</span>
                 </div>
                 <ChevronDown size={16} className={`transition-transform ${isOpen ? "rotate-180" : ""}`} />
               </button>
 
               {isOpen && (
-                <ul className="mt-1 ml-4 space-y-0.5 border-l border-stone-200 pl-3">
+                <ul className="mt-1 ml-4 space-y-0.5 border-l border-slate-200 pl-3">
                   {group.children.length === 0 && (
                     <li className="px-3 py-2 text-sm text-slate-500">No items added yet</li>
                   )}
@@ -146,8 +146,8 @@ export default function Sidebar({ open, onNavigate }) {
                         to={item.path}
                         onClick={onNavigate}
                         className={({ isActive }) =>
-                          `flex items-center gap-2 rounded-md px-3 py-2 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-tide ${
-                            isActive ? "bg-red-50 text-tide-dark" : "text-slate-600 hover:bg-stone-50 hover:text-ink"
+                          `flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-tide ${
+                            isActive ? "bg-red-50 text-tide-dark" : "text-slate-600 hover:bg-slate-50 hover:text-ink"
                           }`
                         }
                       >

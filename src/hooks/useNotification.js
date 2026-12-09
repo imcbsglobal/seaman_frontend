@@ -7,6 +7,10 @@ import { NOTIFICATION_TYPES } from '../utils/constants';
 export function useNotification() {
   const [notifications, setNotifications] = useState([]);
 
+  const removeNotification = useCallback((id) => {
+    setNotifications(prev => prev.filter(notif => notif.id !== id));
+  }, []);
+
   const addNotification = useCallback((notification) => {
     const id = Date.now();
     const newNotification = {
@@ -23,11 +27,7 @@ export function useNotification() {
     }
 
     return id;
-  }, []);
-
-  const removeNotification = useCallback((id) => {
-    setNotifications(prev => prev.filter(notif => notif.id !== id));
-  }, []);
+  }, [removeNotification]);
 
   const success = useCallback((message, title = 'Success') => {
     return addNotification({

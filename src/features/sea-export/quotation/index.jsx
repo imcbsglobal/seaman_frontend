@@ -1,34 +1,39 @@
 import { useState, useEffect, useRef } from 'react';
 import {
   Plus, Trash2, RefreshCw, Pencil, ChevronLeft, ChevronRight,
-  X, Save, Loader2,
+  X, Save, Loader2, Printer,
 } from 'lucide-react';
 import { apiFetch } from '../../../shared/api';
-import { useAuth } from '../../../features/auth/AuthContext';
+import { useToast } from '../../../context/useToast';
 import { useCurrencyFormatter } from '../../../hooks/useCurrencyFormatter';
+import DatePicker from '../../../components/forms/DatePicker';
+import PageHeader from '../../../shared/PageHeader';
+import {
+  FIELD_CONTROL_CLASS,
+  FIELD_LABEL_CLASS,
+  ICON_BUTTON_CLASS,
+  PAGE_WIDTH_CLASS,
+  PRIMARY_BUTTON_CLASS,
+  SECONDARY_BUTTON_CLASS,
+  DANGER_BUTTON_CLASS,
+} from '../../../utils/uiStyles';
 
-// ---------- shared style tokens (project theme: tide red / brass / warm slate) ----------
-const fieldCls =
-  'h-8 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900 ' +
-  'placeholder:text-slate-400 hover:border-slate-400 focus:border-tide focus:outline-none focus:ring-1 focus:ring-tide';
-const labelCls = 'mb-0.5 block text-xs font-semibold text-slate-600';
+const fieldCls = `${FIELD_CONTROL_CLASS} !h-8 !px-2 !py-1 !text-xs`;
+const labelCls = FIELD_LABEL_CLASS;
+const shipmentLabelCls = 'mb-0.5 block text-xs font-medium leading-4 text-slate-700';
 
-// inline cells inside the table: quiet until hovered / focused
 const cellCls =
-  'h-8 w-full rounded-md border border-transparent bg-transparent px-2 text-sm text-slate-900 ' +
-  'hover:border-slate-300 hover:bg-white focus:border-tide focus:bg-white focus:outline-none focus:ring-1 focus:ring-tide';
+  'h-7 w-full rounded-md border-0 bg-transparent px-1 py-1 text-xs text-slate-800 outline-none focus:bg-white focus:ring-1 focus:ring-tide/40';
 const cellNumCls = `${cellCls} text-right tabular-nums`;
-
-const toolBtn =
-  'inline-flex h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-3.5 text-sm font-semibold ' +
-  'text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40';
-const iconBtn =
-  'inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-700 ' +
-  'hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40';
+const iconBtn = ICON_BUTTON_CLASS;
+const compactToolBtn = `${SECONDARY_BUTTON_CLASS} !h-8 !px-3 !py-1.5 !text-xs`;
+const compactPrimaryBtn = `${PRIMARY_BUTTON_CLASS} !h-8 !px-3 !py-1.5 !text-xs`;
+const compactAddBtn = `${compactToolBtn} border-tide text-tide hover:bg-red-50`;
+const compactIconBtn = `${ICON_BUTTON_CLASS} !size-8`;
 
 // ---- Backend endpoint for saved quotations (adjust to your Django URL) ----
 // Expected: GET list, POST create, PUT /<id>/ update, DELETE /<id>/ remove.
-// Record shape: { id, quotation_no?, date, validity_date, line_id, rate_type, destination_from,
+// Record shape: { id, date, validity_date, line_id, rate_type, destination_from,
 //   destination_to, danger_goods, customer_id, include_tax, details: [{ billing_item_id,
 //   cargo_size_id, quantity, rate, vat_percentage }] }
 const QUOTATION_URL = '/transactions/quotations/';
@@ -56,8 +61,64 @@ function SectionTitle({ children, aside }) {
   );
 }
 
+function PrintModal({ htmlContent, onClose }) {
+  const iframeRef = useRef(null);
+
+  useEffect(() => {
+    if (iframeRef.current && htmlContent) {
+      const doc = iframeRef.current.contentDocument;
+      if (doc) {
+        doc.open();
+        doc.write(htmlContent);
+        doc.close();
+      }
+    }
+  }, [htmlContent]);
+
+  const handlePrint = () => {
+    if (iframeRef.current) {
+      iframeRef.current.contentWindow.print();
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="flex h-full w-full max-w-6xl flex-col rounded-md bg-white shadow-xl">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+          <h2 className="text-lg font-semibold text-slate-900">Print Preview</h2>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handlePrint}
+              className={PRIMARY_BUTTON_CLASS}
+            >
+              <Printer size={16} /> Print
+            </button>
+            <button
+              onClick={onClose}
+              className={iconBtn}
+            >
+              <X size={18} />
+            </button>
+          </div>
+        </div>
+
+        {/* Preview */}
+        <div className="flex-1 overflow-hidden bg-slate-50 p-4">
+          <iframe
+            ref={iframeRef}
+            className="h-full w-full rounded-md bg-white shadow-sm"
+            title="Print Preview"
+            frameBorder="0"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function QuotationForm() {
-  const { user } = useAuth();
+  const { showToast } = useToast();
   const formatMoney = useCurrencyFormatter();
 
   const initialHeader = () => ({
@@ -88,12 +149,8 @@ export default function QuotationForm() {
   const [savedList, setSavedList] = useState([]);
   const [editIndex, setEditIndex] = useState(-1);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState(null); // { text, type }
-
-  const showMessage = (text, type = 'info') => {
-    setMessage({ text, type });
-    setTimeout(() => setMessage(null), 4000);
-  };
+  const [hasSavedQuotations, setHasSavedQuotations] = useState(false);
+  const [printHtml, setPrintHtml] = useState(null);
 
   const tableWrapRef = useRef(null);
   const prevCount = useRef(1);
@@ -113,6 +170,15 @@ export default function QuotationForm() {
         setPorts(portsRes.results || portsRes);
         setBillingItems(itemsRes.results || itemsRes);
         setCargoSizes(sizesRes.results || sizesRes);
+        
+        // Check if there are any saved quotations
+        try {
+          const quotRes = await apiFetch(`${QUOTATION_URL}?page_size=1`);
+          const list = quotRes.results || quotRes;
+          setHasSavedQuotations(list && list.length > 0);
+        } catch {
+          setHasSavedQuotations(false);
+        }
       } catch (error) {
         console.error('Failed to load master data:', error);
       } finally {
@@ -170,9 +236,15 @@ export default function QuotationForm() {
   const totals = lineItems.reduce(
     (acc, r) => {
       const { base, vatAmount, total } = calc(r);
-      return { net: acc.net + base, vatTotal: acc.vatTotal + vatAmount, total: acc.total + total };
+      return { 
+        quantity: acc.quantity + (r.quantity || 0),
+        rate: acc.rate + (r.rate || 0),
+        net: acc.net + base, 
+        vatTotal: acc.vatTotal + vatAmount, 
+        total: acc.total + total 
+      };
     },
-    { net: 0, vatTotal: 0, total: 0 }
+    { quantity: 0, rate: 0, net: 0, vatTotal: 0, total: 0 }
   );
 
   const filledCount = lineItems.filter((r) => r.billing_item_id).length;
@@ -198,39 +270,37 @@ export default function QuotationForm() {
   };
 
   const applyRecord = (q) => {
-    let custId = q.customer_id;
-    let customerObj = null;
-
-    if (!custId && q.customer) {
-      custId = q.customer.id;
-      customerObj = q.customer;
-    }
-    if (custId && !customerObj) {
-      customerObj = customers.find((c) => c.id === custId);
-    }
-    if (!customerObj && q.customer) {
-      customerObj = q.customer;
+    // Extract customer ID from either q.customer_id (old format) or q.customer (new format)
+    let custId = q.customer_id ?? q.customer;
+    
+    // Try to find customer object from customers array first
+    let customerObj = customers.find((c) => c.id === custId);
+    
+    // Fall back to customer_detail if available
+    if (!customerObj && q.customer_detail) {
+      customerObj = q.customer_detail;
     }
 
     setHeader({
       date: q.date || new Date().toISOString().split('T')[0],
       validity_date: q.validity_date || '',
-      line_id: idOf(q.line_id ?? q.line),
+      line_id: idOf(q.line ?? q.line_id),
       rate_type: q.rate_type || 'SPOT',
       destination_from: idOf(q.destination_from),
       destination_to: idOf(q.destination_to),
       danger_goods: q.danger_goods || 'NO',
-      customer_id: custId,
+      customer_id: custId !== undefined ? custId : null,
     });
 
+    // Set selected customer manually (since applyRecord bypasses handleHeaderChange)
     setSelectedCustomer(customerObj || null);
     setIncludeTax(q.include_tax ?? true);
 
     const rows = (q.details || []).map((d) => ({
       ...newRow(),
       id: d.id || Date.now() + Math.random(),
-      billing_item_id: idOf(d.billing_item_id ?? d.billing_item),
-      cargo_size_id: idOf(d.cargo_size_id ?? d.cargo_size),
+      billing_item_id: idOf(d.billing_item ?? d.billing_item_id),
+      cargo_size_id: idOf(d.cargo_size ?? d.cargo_size_id),
       quantity: parseFloat(d.quantity) || 0,
       rate: parseFloat(d.rate) || 0,
       vat_percentage: parseFloat(d.vat_percentage) || 0,
@@ -242,15 +312,16 @@ export default function QuotationForm() {
     setBusy(true);
     try {
       const list = await fetchSaved();
-      if (!list.length) return showMessage('No saved quotations found', 'error');
+      if (!list.length) return showToast('No saved quotations found', 'info');
       const idx = list.length - 1; // start with the latest saved quotation
       setSavedList(list);
       setEditIndex(idx);
       setMode('edit');
       applyRecord(list[idx]);
+      showToast(`Loaded ${list.length} quotation(s)`, 'success');
     } catch (e) {
-      console.error(e);
-      showMessage('Failed to load saved quotations', 'error');
+      console.error('Error loading quotations:', e);
+      showToast(`Error: ${e.message || 'Failed to load quotations'}`, 'error');
     } finally {
       setBusy(false);
     }
@@ -279,40 +350,38 @@ export default function QuotationForm() {
       setSavedList(list);
       setEditIndex(idx);
       if (list[idx]) applyRecord(list[idx]);
-    } catch (e) {
-      showMessage('Failed to refresh', 'error');
+    } catch {
+      showToast('Failed to refresh', 'error');
     } finally {
       setBusy(false);
     }
   };
 
   const handleSave = async () => {
-    if (!header.customer_id) return showMessage('Please select a customer', 'error');
-    if (!header.line_id) return showMessage('Please select a line', 'error');
+    if (!header.customer_id) return showToast('Please select a customer', 'error');
+    if (!header.line_id) return showToast('Please select a line', 'error');
 
     const rows = lineItems.filter((r) => r.billing_item_id);
-    if (!rows.length) return showMessage('Add at least one item with Particulars', 'error');
+    if (!rows.length) return showToast('Add at least one item with Particulars', 'error');
 
     const payload = {
       date: header.date,
       validity_date: header.validity_date || null,
-      // keep the existing number when editing (it is not part of the header state)
-      quotation_no: mode === 'edit' ? savedList[editIndex]?.quotation_no || '' : '',
-      line_id: header.line_id,
-      customer_id: header.customer_id,
+      line: header.line_id,
+      customer: header.customer_id,
       rate_type: header.rate_type,
       destination_from: header.destination_from || null,
       destination_to: header.destination_to || null,
       danger_goods: header.danger_goods,
       include_tax: includeTax,
-      details: rows.map(({ id, ...r }) => {
-        const { vatAmount, total } = calc(r);
+      details: rows.map((row) => {
+        const { vatAmount, total } = calc(row);
         return {
-          billing_item_id: r.billing_item_id,
-          cargo_size_id: r.cargo_size_id || null,
-          quantity: r.quantity,
-          rate: r.rate,
-          vat_percentage: r.vat_percentage,
+          billing_item: row.billing_item_id,
+          cargo_size: row.cargo_size_id || null,
+          quantity: row.quantity,
+          rate: row.rate,
+          vat_percentage: row.vat_percentage,
           vat_amount: vatAmount,
           total: total,
         };
@@ -330,15 +399,15 @@ export default function QuotationForm() {
         setSavedList((prev) =>
           prev.map((q, i) => (i === editIndex ? { ...q, ...payload, ...(res || {}) } : q))
         );
-        showMessage('Quotation updated', 'success');
+        showToast('Quotation updated', 'success');
       } else {
         await apiFetch(QUOTATION_URL, { method: 'POST', body: JSON.stringify(payload) });
-        showMessage('Quotation saved', 'success');
+        showToast('Quotation saved', 'success');
         handleReset();
       }
     } catch (e) {
       console.error('Save error:', e);
-      showMessage(`Failed to save quotation: ${e.message || 'Unknown error'}`, 'error');
+      showToast(`Failed to save quotation: ${e.message || 'Unknown error'}`, 'error');
     } finally {
       setBusy(false);
     }
@@ -352,23 +421,22 @@ export default function QuotationForm() {
     try {
       await apiFetch(`${QUOTATION_URL}${cur.id}/`, { method: 'DELETE' });
     } catch (e) {
-      // some apiFetch wrappers throw on empty 204 bodies - re-check before reporting failure
       console.error(e);
     }
     try {
       const list = await fetchSaved();
       if (list.some((q) => q.id === cur.id)) {
-        showMessage('Failed to delete quotation', 'error');
+        showToast('Failed to delete quotation', 'error');
         return;
       }
-      showMessage('Quotation deleted', 'success');
+      showToast('Quotation deleted', 'success');
       if (!list.length) return exitEdit();
       const idx = Math.min(editIndex, list.length - 1);
       setSavedList(list);
       setEditIndex(idx);
-      applyRecord(list[idx]);
-    } catch (e) {
-      showMessage('Failed to delete quotation', 'error');
+      if (list[idx]) applyRecord(list[idx]);
+    } catch {
+      showToast('Failed to delete quotation', 'error');
     } finally {
       setBusy(false);
     }
@@ -377,6 +445,54 @@ export default function QuotationForm() {
   const handleClose = () => {
     if (mode === 'edit') exitEdit(); // Edit -> New Quotation
     else window.location.href = '/'; // New -> Dashboard
+  };
+
+  const handlePrintQuotation = async () => {
+    if (!savedList[editIndex]) return;
+    const quotation = savedList[editIndex];
+    try {
+      const response = await apiFetch(`${QUOTATION_URL}${quotation.id}/print/`);
+      if (response.html) {
+        setPrintHtml(response.html);
+      }
+    } catch (e) {
+      console.error('Print error:', e);
+      showToast('Failed to generate print', 'error');
+    }
+  };
+
+  const handlePrintLatest = async () => {
+    // If we haven't loaded the saved list yet, fetch it
+    if (mode === 'new' && savedList.length === 0) {
+      try {
+        const list = await fetchSaved();
+        if (!list.length) {
+          showToast('No saved quotations found', 'info');
+          return;
+        }
+        // Don't enter edit mode, just print the latest
+        const latestQuotation = list[list.length - 1];
+        const response = await apiFetch(`${QUOTATION_URL}${latestQuotation.id}/print/`);
+        if (response.html) {
+          setPrintHtml(response.html);
+        }
+      } catch (e) {
+        console.error('Print error:', e);
+        showToast('Failed to generate print', 'error');
+      }
+    } else if (mode === 'new' && savedList.length > 0) {
+      // We have the list, print the latest
+      const latestQuotation = savedList[savedList.length - 1];
+      try {
+        const response = await apiFetch(`${QUOTATION_URL}${latestQuotation.id}/print/`);
+        if (response.html) {
+          setPrintHtml(response.html);
+        }
+      } catch (e) {
+        console.error('Print error:', e);
+        showToast('Failed to generate print', 'error');
+      }
+    }
   };
 
   if (loading) {
@@ -388,61 +504,42 @@ export default function QuotationForm() {
   }
 
   const isEdit = mode === 'edit';
-  const currentNo = savedList[editIndex]?.quotation_no;
 
   return (
-    <div className="flex w-full flex-col gap-2 lg:h-[calc(100vh-3rem)] lg:overflow-hidden">
-      {/* ================= TITLE BAR (slim) ================= */}
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 pb-2">
-        <div className="flex items-baseline gap-3">
-          <h1 className="text-lg font-semibold text-slate-900">
-            {isEdit ? 'Edit Quotation' : 'New Quotation'}
-          </h1>
-          <p className="text-xs text-slate-500">
-            {isEdit
-              ? `Record ${editIndex + 1} of ${savedList.length}${currentNo ? `  ·  No. ${currentNo}` : ''}`
-              : 'Sea export'}
-          </p>
+    <div className={`${PAGE_WIDTH_CLASS} flex flex-col gap-2 lg:h-[calc(100vh-3rem)] lg:overflow-hidden`}>
+    <PageHeader
+      title={isEdit ? 'Edit Quotation' : 'New Quotation'}
+      description={isEdit ? `Record ${editIndex + 1} of ${savedList.length}` : undefined}
+      titleClassName="text-lg font-semibold text-ink"
+      spacing="none"
+      className="shrink-0"
+      actions={
+        <>
           {isEdit && (
-            <span className="rounded-full border border-brass/40 bg-brass/10 px-2.5 py-0.5 text-xs font-semibold text-brass">
+            <span className="self-center rounded-md border border-brass/40 bg-brass/10 px-3 py-2 text-sm font-medium text-brass">
               Editing saved quotation
             </span>
           )}
-        </div>
-
-        <button
-          onClick={handleClose}
-          className={iconBtn}
-          title={isEdit ? 'Back to new quotation' : 'Close and go to dashboard'}
-        >
-          <X size={18} />
-        </button>
-      </div>
-
-      {/* Toast (sits above the bottom action bar) */}
-      {message && (
-        <div
-          role="status"
-          className={`fixed bottom-20 right-6 z-50 max-w-sm rounded-md border px-4 py-2.5 text-sm font-medium shadow-lg ${
-            message.type === 'error'
-              ? 'border-red-200 bg-red-50 text-red-800'
-              : message.type === 'success'
-              ? 'border-green-200 bg-green-50 text-green-800'
-              : 'border-slate-200 bg-white text-slate-700'
-          }`}
-        >
-          {message.text}
-        </div>
-      )}
+          <button
+            onClick={handleClose}
+            className={compactIconBtn}
+            aria-label={isEdit ? 'Back to new quotation' : 'Close and go to dashboard'}
+            title={isEdit ? 'Back to new quotation' : 'Close and go to dashboard'}
+          >
+            <X size={16} />
+          </button>
+        </>
+      }
+    />
 
       {/* ================= CUSTOMER + SHIPMENT (two side-by-side cards) ================= */}
-      <div className="grid shrink-0 gap-2 lg:grid-cols-[minmax(300px,380px)_1fr]">
+      <div className="grid shrink-0 gap-2 grid-cols-1 lg:grid-cols-[280px_1fr]">
         {/* Customer */}
-        <section className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
+        <section className="rounded-md border border-slate-200 bg-white p-3 shadow-sm">
           <SectionTitle>Customer</SectionTitle>
           <label className={labelCls}>Select customer*</label>
           <select
-            value={header.customer_id || ''}
+            value={header.customer_id ? String(header.customer_id) : ''}
             onChange={(e) =>
               handleHeaderChange('customer_id', e.target.value ? parseInt(e.target.value) : null)
             }
@@ -475,31 +572,31 @@ export default function QuotationForm() {
         </section>
 
         {/* Shipment / header */}
-        <section className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
+        <section className="rounded-md border border-slate-200 bg-white p-2.5 shadow-sm">
           <SectionTitle>Shipment details</SectionTitle>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-2 md:grid-cols-4">
+          <div className="grid grid-cols-4 gap-2">
             <div>
-              <label className={labelCls}>Date</label>
-              <input
-                type="date"
+              <DatePicker
+                label="Date"
                 value={header.date}
-                onChange={(e) => handleHeaderChange('date', e.target.value)}
-                className={fieldCls}
+                onChange={(value) => handleHeaderChange('date', value)}
+                valueFormat="iso"
+                compact
               />
             </div>
             <div>
-              <label className={labelCls}>Valid till</label>
-              <input
-                type="date"
+              <DatePicker
+                label="Valid till"
                 value={header.validity_date}
-                onChange={(e) => handleHeaderChange('validity_date', e.target.value)}
-                className={fieldCls}
+                onChange={(value) => handleHeaderChange('validity_date', value)}
+                valueFormat="iso"
+                compact
               />
             </div>
             <div>
-              <label className={labelCls}>Line*</label>
+              <label className={shipmentLabelCls}>Line*</label>
               <select
-                value={header.line_id || ''}
+                value={header.line_id ? String(header.line_id) : ''}
                 onChange={(e) =>
                   handleHeaderChange('line_id', e.target.value ? parseInt(e.target.value) : null)
                 }
@@ -514,7 +611,7 @@ export default function QuotationForm() {
               </select>
             </div>
             <div>
-              <label className={labelCls}>Rate type</label>
+              <label className={shipmentLabelCls}>Rate type</label>
               <select
                 value={header.rate_type}
                 onChange={(e) => handleHeaderChange('rate_type', e.target.value)}
@@ -527,9 +624,9 @@ export default function QuotationForm() {
             </div>
 
             <div>
-              <label className={labelCls}>From port</label>
+              <label className={shipmentLabelCls}>From port</label>
               <select
-                value={header.destination_from || ''}
+                value={header.destination_from ? String(header.destination_from) : ''}
                 onChange={(e) =>
                   handleHeaderChange('destination_from', e.target.value ? parseInt(e.target.value) : null)
                 }
@@ -544,9 +641,9 @@ export default function QuotationForm() {
               </select>
             </div>
             <div>
-              <label className={labelCls}>To port</label>
+              <label className={shipmentLabelCls}>To port</label>
               <select
-                value={header.destination_to || ''}
+                value={header.destination_to ? String(header.destination_to) : ''}
                 onChange={(e) =>
                   handleHeaderChange('destination_to', e.target.value ? parseInt(e.target.value) : null)
                 }
@@ -561,7 +658,7 @@ export default function QuotationForm() {
               </select>
             </div>
             <div>
-              <label className={labelCls}>Dangerous goods</label>
+              <label className={shipmentLabelCls}>Dangerous goods</label>
               <select
                 value={header.danger_goods}
                 onChange={(e) => handleHeaderChange('danger_goods', e.target.value)}
@@ -571,15 +668,15 @@ export default function QuotationForm() {
                 <option value="YES">Yes</option>
               </select>
             </div>
-            <div className="flex items-end">
-              <label className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-2 hover:border-slate-400">
+            <div className="mt-[18px]">
+              <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-2 hover:border-slate-400">
                 <input
                   type="checkbox"
                   checked={includeTax}
                   onChange={(e) => setIncludeTax(e.target.checked)}
                   className="h-4 w-4 rounded border-slate-300 accent-tide"
                 />
-                <span className="text-sm font-semibold text-slate-700">Include tax</span>
+                <span className="text-sm font-semibold text-slate-700">Calculate VAT</span>
               </label>
             </div>
           </div>
@@ -587,7 +684,7 @@ export default function QuotationForm() {
       </div>
 
       {/* ================= QUOTATION DETAILS (takes all remaining height) ================= */}
-      <section className="flex min-h-[320px] flex-1 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm lg:min-h-0">
+      <section className="flex min-h-[320px] flex-1 flex-col overflow-hidden rounded-md border border-slate-200 bg-white shadow-sm lg:min-h-0">
         <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-2">
           <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
             <span className="h-4 w-1 rounded-full bg-tide" />
@@ -598,7 +695,7 @@ export default function QuotationForm() {
           </h2>
           <button
             onClick={addRow}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-tide px-3 text-sm font-semibold text-tide hover:bg-red-50"
+            className={compactAddBtn}
           >
             <Plus size={15} /> Add item
           </button>
@@ -609,26 +706,28 @@ export default function QuotationForm() {
           <table className="w-full min-w-[860px] table-fixed text-sm">
             <colgroup>
               <col style={{ width: '4%' }} />
-              <col style={{ width: '27%' }} />
-              <col style={{ width: '15%' }} />
-              <col style={{ width: '8%' }} />
-              <col style={{ width: '11%' }} />
-              <col style={{ width: '8%' }} />
-              <col style={{ width: '11%' }} />
               <col style={{ width: '12%' }} />
+              <col style={{ width: '25%' }} />
+              <col style={{ width: '7%' }} />
+              <col style={{ width: '8%' }} />
+              <col style={{ width: '10%' }} />
+              <col style={{ width: '8%' }} />
+              <col style={{ width: '10%' }} />
+              <col style={{ width: '10%' }} />
               <col style={{ width: '4%' }} />
             </colgroup>
-            <thead className="sticky top-0 z-10 shadow-[inset_0_-2px_0_var(--color-tide)]">
+            <thead className="sticky top-0 z-10 bg-slate-100">
               <tr>
-                <th className="px-3 py-2 text-center">#</th>
-                <th className="px-3 py-2 text-left">Particulars*</th>
-                <th className="px-3 py-2 text-left">Cargo size</th>
-                <th className="px-3 py-2 text-right">Qty</th>
-                <th className="px-3 py-2 text-right">Rate</th>
-                <th className="px-3 py-2 text-right">VAT %</th>
-                <th className="px-3 py-2 text-right">VAT amt</th>
-                <th className="px-3 py-2 text-right">Total</th>
-                <th className="px-3 py-2" aria-label="Actions" />
+                <th className="px-3 py-1.5 text-center text-xs font-semibold text-slate-700">#</th>
+                <th className="px-3 py-1.5 text-left text-xs font-semibold text-slate-700">Cargo size</th>
+                <th className="px-3 py-1.5 text-left text-xs font-semibold text-slate-700">Particulars*</th>
+                <th className="px-3 py-1.5 text-right text-xs font-semibold text-slate-700">Qty</th>
+                <th className="px-3 py-1.5 text-right text-xs font-semibold text-slate-700">Rate</th>
+                <th className="px-3 py-1.5 text-right text-xs font-semibold text-slate-700">Gross value</th>
+                <th className="px-3 py-1.5 text-right text-xs font-semibold text-slate-700">VAT %</th>
+                <th className="px-3 py-1.5 text-right text-xs font-semibold text-slate-700">VAT amt</th>
+                <th className="px-3 py-1.5 text-right text-xs font-semibold text-slate-700">Total</th>
+                <th className="px-3 py-1.5" aria-label="Actions" />
               </tr>
             </thead>
             <tbody>
@@ -639,23 +738,7 @@ export default function QuotationForm() {
                     <td className="px-3 py-1 text-center text-xs font-semibold text-slate-400">{i + 1}</td>
                     <td className="px-2 py-1">
                       <select
-                        value={row.billing_item_id || ''}
-                        onChange={(e) =>
-                          updateRow(row.id, 'billing_item_id', e.target.value ? parseInt(e.target.value) : null)
-                        }
-                        className={cellCls}
-                      >
-                        <option value="">Select item</option>
-                        {billingItems.map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {b.name}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="px-2 py-1">
-                      <select
-                        value={row.cargo_size_id || ''}
+                        value={row.cargo_size_id ? String(row.cargo_size_id) : ''}
                         onChange={(e) =>
                           updateRow(row.id, 'cargo_size_id', e.target.value ? parseInt(e.target.value) : null)
                         }
@@ -665,6 +748,22 @@ export default function QuotationForm() {
                         {cargoSizes.map((s) => (
                           <option key={s.id} value={s.id}>
                             {s.name}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="px-2 py-1">
+                      <select
+                        value={row.billing_item_id ? String(row.billing_item_id) : ''}
+                        onChange={(e) =>
+                          updateRow(row.id, 'billing_item_id', e.target.value ? parseInt(e.target.value) : null)
+                        }
+                        className={cellCls}
+                      >
+                        <option value="">Select item</option>
+                        {billingItems.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
                           </option>
                         ))}
                       </select>
@@ -686,6 +785,9 @@ export default function QuotationForm() {
                         onChange={(e) => updateRow(row.id, 'rate', parseFloat(e.target.value) || 0)}
                         className={cellNumCls}
                       />
+                    </td>
+                    <td className="px-3 py-1 text-right font-semibold tabular-nums text-slate-900">
+                      {formatMoney(calc(row).base)}
                     </td>
                     <td className="px-2 py-1">
                       <input
@@ -716,24 +818,31 @@ export default function QuotationForm() {
           </table>
         </div>
 
-        {/* Totals: sit under their own columns (Net under Rate, Tax under VAT amt, Gross under Total) */}
+        {/* Totals: net under Rate, tax under VAT amt, and gross under Total */}
         <div className="shrink-0 overflow-hidden border-t-2 border-brass bg-slate-100 [scrollbar-gutter:stable]">
           <table className="w-full min-w-[860px] table-fixed text-sm">
             <colgroup>
               <col style={{ width: '4%' }} />
-              <col style={{ width: '27%' }} />
-              <col style={{ width: '15%' }} />
-              <col style={{ width: '8%' }} />
-              <col style={{ width: '11%' }} />
-              <col style={{ width: '8%' }} />
-              <col style={{ width: '11%' }} />
+              <col style={{ width: '25%' }} />
               <col style={{ width: '12%' }} />
+              <col style={{ width: '7%' }} />
+              <col style={{ width: '8%' }} />
+              <col style={{ width: '10%' }} />
+              <col style={{ width: '8%' }} />
+              <col style={{ width: '10%' }} />
+              <col style={{ width: '10%' }} />
               <col style={{ width: '4%' }} />
             </colgroup>
             <tfoot>
               <tr>
-                <td colSpan={4} className="px-3 py-1 text-xs font-semibold text-slate-500">
+                <td colSpan={3} className="px-3 py-1 text-xs font-semibold text-slate-500">
                   Total
+                </td>
+                <td className="px-3 py-1 text-right text-sm font-bold tabular-nums text-slate-900">
+                  {totals.quantity}
+                </td>
+                <td className="px-3 py-1 text-right text-sm font-bold tabular-nums text-slate-900">
+                  {formatMoney(totals.rate)}
                 </td>
                 <td className="px-3 py-1 text-right text-sm font-bold tabular-nums text-slate-900">
                   {formatMoney(totals.net)}
@@ -753,52 +862,72 @@ export default function QuotationForm() {
       </section>
 
       {/* ================= BOTTOM ACTION BAR ================= */}
-      <div className="sticky bottom-0 z-20 flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-lg border border-slate-200 bg-slate-100 px-4 py-1.5 shadow-sm lg:static">
-        <button onClick={handleRefresh} disabled={busy} className={toolBtn}>
+      <div className="sticky bottom-0 z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-100 px-3 py-1.5 shadow-sm lg:static">
+        <button onClick={handleRefresh} disabled={busy} className={compactToolBtn} title="Reset form to initial state">
           <RefreshCw size={15} className={busy ? 'animate-spin' : ''} /> Refresh
         </button>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1">
-            {isEdit && (
-              <button
-                onClick={() => goTo(editIndex - 1)}
-                disabled={busy || editIndex <= 0}
-                title="Previous (older) quotation"
-                className={iconBtn}
-              >
-                <ChevronLeft size={18} />
-              </button>
-            )}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {isEdit && (
             <button
-              onClick={isEdit ? exitEdit : enterEdit}
-              disabled={busy}
-              title={isEdit ? 'Back to new quotation' : 'Open saved quotations'}
-              className={
-                isEdit
-                  ? 'inline-flex h-9 items-center gap-2 rounded-md border border-tide bg-red-50 px-3.5 text-sm font-semibold text-tide hover:bg-red-100 disabled:opacity-40'
-                  : toolBtn
-              }
+              onClick={handlePrintQuotation}
+              disabled={busy || !savedList[editIndex]}
+              className={compactToolBtn}
+              title="Print current quotation"
             >
-              <Pencil size={15} /> Edit
+              <Printer size={15} /> Print
             </button>
-            {isEdit && (
-              <button
-                onClick={() => goTo(editIndex + 1)}
-                disabled={busy || editIndex >= savedList.length - 1}
-                title="Next (newer) quotation"
-                className={iconBtn}
-              >
-                <ChevronRight size={18} />
-              </button>
-            )}
-          </div>
+          )}
+
+          {!isEdit && (
+            <button
+              onClick={handlePrintLatest}
+              disabled={busy}
+              className={compactToolBtn}
+              title="Print the last saved quotation"
+            >
+              <Printer size={15} /> Print
+            </button>
+          )}
+
+          {isEdit && (
+            <button
+              onClick={() => goTo(editIndex - 1)}
+              disabled={busy || editIndex <= 0}
+              title="Previous (older) quotation"
+              className={iconBtn}
+            >
+              <ChevronLeft size={18} />
+            </button>
+          )}
+          <button
+            onClick={isEdit ? exitEdit : enterEdit}
+            disabled={busy}
+            title={isEdit ? 'Back to new quotation' : 'Open saved quotations'}
+            className={
+              isEdit
+                ? `${compactToolBtn} border-tide bg-red-50 text-tide hover:bg-red-100`
+                : compactToolBtn
+            }
+          >
+            <Pencil size={15} /> Edit
+          </button>
+          {isEdit && (
+            <button
+              onClick={() => goTo(editIndex + 1)}
+              disabled={busy || editIndex >= savedList.length - 1}
+              title="Next (newer) quotation"
+              className={iconBtn}
+            >
+              <ChevronRight size={18} />
+            </button>
+          )}
 
           {isEdit && (
             <button
               onClick={handleRemove}
               disabled={busy}
-              className="inline-flex h-9 items-center gap-2 rounded-md border border-red-200 bg-white px-3.5 text-sm font-semibold text-tide hover:bg-red-50 disabled:opacity-40"
+              className={`${DANGER_BUTTON_CLASS} !h-8 !px-3 !py-1.5 !text-xs`}
             >
               <Trash2 size={15} /> Delete
             </button>
@@ -807,13 +936,15 @@ export default function QuotationForm() {
           <button
             onClick={handleSave}
             disabled={busy}
-            className="inline-flex h-9 items-center gap-2 rounded-md bg-tide px-5 text-sm font-semibold text-white shadow-sm hover:bg-tide-dark disabled:opacity-50"
+            className={compactPrimaryBtn}
           >
             {busy ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
-            {isEdit ? 'Update quotation' : 'Save quotation'}
+            {isEdit ? 'Update' : 'Save'}
           </button>
         </div>
       </div>
+
+      {printHtml && <PrintModal htmlContent={printHtml} onClose={() => setPrintHtml(null)} />}
     </div>
   );
 }

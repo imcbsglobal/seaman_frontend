@@ -15,7 +15,7 @@ export default function Card({
   bodyClassName = '',
 }) {
   return (
-    <div className={`overflow-hidden rounded-lg bg-white shadow-sm ${noBorder ? '' : 'border border-slate-200'} ${className}`}>
+    <div className={`overflow-hidden rounded-md bg-white shadow-sm ${noBorder ? '' : 'border border-slate-200'} ${className}`}>
       {/* Header */}
       {(title || headerAction) && (
         <div className="flex items-start justify-between border-b border-slate-100 px-5 py-3.5">

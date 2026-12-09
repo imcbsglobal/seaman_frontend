@@ -1,6 +1,11 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import BlPreview from "./BlPreview";
+import { Button, DatePicker } from "../../../components";
+import {
+  FIELD_CONTROL_CLASS,
+  PAGE_WIDTH_CLASS,
+} from "../../../utils/uiStyles";
 import {
   Ban,
   ChevronLeft,
@@ -61,13 +66,12 @@ const tabs = [
 
 /* ---------- small building blocks ---------- */
 
-const inputClass =
-  "h-8 w-full rounded border border-slate-300 bg-white px-2 text-sm text-slate-900 outline-none focus:border-tide focus:ring-2 focus:ring-tide/25 read-only:bg-slate-50";
+const inputClass = `${FIELD_CONTROL_CLASS} !h-8 !px-2 !py-1 !text-xs`;
 
 function Field({ label, span = "", children }) {
   return (
     <label className={`flex min-w-0 flex-col gap-0.5 ${span}`}>
-      <span className="truncate text-[11px] font-medium text-slate-500">{label}</span>
+      <span className="text-[11px] font-medium leading-4 text-slate-500">{label}</span>
       {children}
     </label>
   );
@@ -94,30 +98,25 @@ function Area({ label, span, value, onChange }) {
       <textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="min-h-12 w-full flex-1 resize-none rounded border border-slate-300 bg-white p-2 text-sm outline-none focus:border-tide focus:ring-2 focus:ring-tide/25"
+        className={`${FIELD_CONTROL_CLASS} min-h-12 flex-1 resize-none`}
       />
     </Field>
   );
 }
 
 function Btn({ icon: Icon, children, onClick, disabled, tone = "default", title, label }) {
-  const tones = {
-    default: "border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
-    primary: "border-tide bg-tide text-white hover:bg-tide-dark",
-    danger: "border-slate-300 bg-white text-red-700 hover:bg-red-50",
-  };
   return (
-    <button
-      type="button"
+    <Button
       onClick={onClick}
       disabled={disabled}
       title={title}
       aria-label={label}
-      className={`inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-tide ${tones[tone]}`}
+      icon={Icon}
+      variant={tone === "primary" ? "primary" : tone === "danger" ? "danger" : "secondary"}
+      size="sm"
     >
-      {Icon && <Icon size={15} />}
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -202,7 +201,7 @@ export default function SeaExportPage() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2 overflow-y-auto lg:overflow-hidden">
+    <div className={`${PAGE_WIDTH_CLASS} flex h-full min-h-0 flex-col gap-2 overflow-y-auto lg:overflow-hidden`}>
       <datalist id="movements">
         {["CY/CY", "CFS/CFS", "CY/CFS", "CFS/CY", "Door/Door"].map((v) => <option key={v} value={v} />)}
       </datalist>
@@ -215,8 +214,7 @@ export default function SeaExportPage() {
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-slate-200 bg-white p-2">
-        <h1 className="text-base font-semibold text-ink">Sea Export</h1>
-
+        <h1 className="shrink-0 text-sm font-semibold text-ink">Sea Export</h1>
         <div className="flex gap-1">
           <Btn icon={ChevronsLeft} disabled title="Needs the job list API" label="First job" />
           <Btn icon={ChevronLeft} disabled title="Needs the job list API" label="Previous job" />
@@ -253,8 +251,22 @@ export default function SeaExportPage() {
       {/* Job header */}
       <section className="grid grid-cols-2 gap-x-2 gap-y-1.5 rounded-md border border-slate-200 bg-white p-2 lg:grid-cols-12">
         <Text label="Job #" span="lg:col-span-2" value={job.jobNo} readOnly />
-        <Text label="Date" span="lg:col-span-2" type="date" value={job.date} onChange={setJobField("date")} />
-        <Text label="Date of Sailing" span="lg:col-span-2" type="date" value={job.sailDate} onChange={setJobField("sailDate")} />
+        <DatePicker
+          label="Date"
+          containerClassName="lg:col-span-2"
+          compact
+          value={job.date}
+          valueFormat="iso"
+          onChange={setJobField("date")}
+        />
+        <DatePicker
+          label="Date of Sailing"
+          containerClassName="lg:col-span-2"
+          compact
+          value={job.sailDate}
+          valueFormat="iso"
+          onChange={setJobField("sailDate")}
+        />
         <Text label="Vessel Name" span="lg:col-span-2" value={job.vessel} onChange={setJobField("vessel")} />
         <Text label="Voyage No." span="lg:col-span-1" value={job.voyage} onChange={setJobField("voyage")} />
         <Text label="Master B/L No." span="lg:col-span-2" value={job.masterBl} onChange={setJobField("masterBl")} />
@@ -372,10 +384,10 @@ export default function SeaExportPage() {
           <div className="flex min-h-0 flex-1 flex-col gap-3">
             <div className="min-h-0 flex-1 overflow-auto rounded border border-slate-200">
               <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 bg-slate-50 text-xs text-slate-500">
+                <thead className="sticky top-0 bg-slate-100 text-xs font-semibold uppercase tracking-wide text-slate-700">
                   <tr>
                     {["Sl.", "BL No.", "Booking Party", "Consignee", "Shipper"].map((h) => (
-                      <th key={h} className="px-3 py-2 font-medium">{h}</th>
+                      <th key={h} className="px-4 py-2.5">{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -384,13 +396,13 @@ export default function SeaExportPage() {
                     <tr
                       key={i}
                       onClick={() => setIdx(i)}
-                      className={`cursor-pointer border-t border-slate-100 ${i === idx ? "bg-tide/10" : "hover:bg-slate-50"}`}
+                      className={`cursor-pointer border-b border-slate-100 transition-colors ${i === idx ? "bg-red-50" : "hover:bg-red-50/60"}`}
                     >
-                      <td className="px-3 py-2">{b.serial}</td>
-                      <td className="px-3 py-2">{b.blNo}</td>
-                      <td className="px-3 py-2">{b.bookingParty}</td>
-                      <td className="px-3 py-2">{b.consignee}</td>
-                      <td className="px-3 py-2">{b.shipper}</td>
+                      <td className="px-4 py-2.5">{b.serial}</td>
+                      <td className="px-4 py-2.5">{b.blNo}</td>
+                      <td className="px-4 py-2.5">{b.bookingParty}</td>
+                      <td className="px-4 py-2.5">{b.consignee}</td>
+                      <td className="px-4 py-2.5">{b.shipper}</td>
                     </tr>
                   ))}
                 </tbody>

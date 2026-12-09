@@ -12,33 +12,38 @@ import { useNotification } from "../../hooks/useNotification";
 import { BUTTON_VARIANTS, BUTTON_SIZES } from "../../utils/constants";
 import { formatDate } from "../../utils";
 import PasswordInput from "../../shared/PasswordInput";
+import PageHeader from "../../shared/PageHeader";
 import { apiFetch } from "../../shared/api";
 import { useAuth } from "../auth/AuthContext";
-
-const inputClass =
-  "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-tide focus:ring-2 focus:ring-tide/25";
+import { PAGE_WIDTH_CLASS } from "../../utils/uiStyles";
 
 // key = field name in our API response, api = field name sent to the central Company Master
 const editFields = [
-  { key: "company", api: "company_name", label: "Company name", wide: true, maxLength: 255, required: true },
+  { key: "company", api: "company_name", label: "Company name", wide: true, maxLength: 255, required: true, upper: true },
   { key: "email", api: "email", label: "Email", type: "email", required: true },
   { key: "phoneNumber", api: "phone_number", label: "Phone number", maxLength: 20 },
   { key: "gstNumber", api: "gst_number", label: "GST number", maxLength: 20 },
   { key: "panNumber", api: "pan_number", label: "PAN number", maxLength: 10 },
-  { key: "addressLine1", api: "address_line_1", label: "Address line 1", wide: true, maxLength: 255 },
-  { key: "addressLine2", api: "address_line_2", label: "Address line 2", wide: true, maxLength: 255, required: false },
-  { key: "city", api: "city", label: "City", maxLength: 100 },
-  { key: "district", api: "district", label: "District", maxLength: 100 },
-  { key: "state", api: "state", label: "State", maxLength: 100 },
+  { key: "addressLine1", api: "address_line_1", label: "Address line 1", wide: true, maxLength: 255, upper: true },
+  { key: "addressLine2", api: "address_line_2", label: "Address line 2", wide: true, maxLength: 255, required: false, upper: true },
+  { key: "city", api: "city", label: "City", maxLength: 100, upper: true },
+  { key: "district", api: "district", label: "District", maxLength: 100, upper: true },
+  { key: "state", api: "state", label: "State", maxLength: 100, upper: true },
 ];
 
-function PageHeader({ title, description }) {
-  return (
-    <div className="mb-6">
-      <h1 className="text-2xl font-semibold text-ink">{title}</h1>
-      {description && <p className="mt-1 text-sm text-slate-600">{description}</p>}
-    </div>
-  );
+function getFullLogoUrl(logoUrl, version = 0) {
+  if (!logoUrl) return null;
+  if (/^(data:|blob:)/.test(logoUrl)) return logoUrl;
+
+  let fullUrl = logoUrl;
+  if (!/^https?:/.test(logoUrl)) {
+    const apiUrl = import.meta.env.VITE_API_URL;
+    const baseUrl = apiUrl
+      ? apiUrl.replace("/api/auth", "")
+      : `${window.location.protocol}//${window.location.hostname}:8000`;
+    fullUrl = `${baseUrl}${logoUrl}`;
+  }
+  return version ? `${fullUrl}${fullUrl.includes("?") ? "&" : "?"}v=${version}` : fullUrl;
 }
 
 function Row({ label, value }) {
@@ -50,12 +55,16 @@ function Row({ label, value }) {
   );
 }
 
-function EditCompanyModal({ company, onClose, onSaved, error: formError, success, error: showError }) {
+function EditCompanyModal({ company, onClose, onSaved, success, error: showError }) {
   const [values, setValues] = useState(() =>
     Object.fromEntries(editFields.map((f) => [f.key, company[f.key] ?? ""]))
   );
+  const [logoFile, setLogoFile] = useState(null);
+  
+  const [logoPreview, setLogoPreview] = useState(() => getFullLogoUrl(company.logoUrl));
   const [saving, setSaving] = useState(false);
   const [localError, setLocalError] = useState("");
+  const [logoError, setLogoError] = useState("");
   const [errors, setErrors] = useState({});
 
   function change(f, e) {
@@ -68,14 +77,83 @@ function EditCompanyModal({ company, onClose, onSaved, error: formError, success
     }
   }
 
+  function handleLogoChange(e) {
+    const file = e.target.files?.[0];
+    setLogoError("");
+    
+    if (file) {
+      // Validate file type
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
+      if (!allowedTypes.includes(file.type)) {
+        setLogoError('Only image files (JPEG, PNG, GIF, WebP, SVG) are allowed.');
+        return;
+      }
+      
+      // Validate file size (5MB max)
+      if (file.size > 5 * 1024 * 1024) {
+        setLogoError('Logo file size must not exceed 5MB.');
+        return;
+      }
+      
+      setLogoFile(file);
+      
+      // Create preview
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setLogoPreview(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
+  }
+
   async function submit(e) {
     e.preventDefault();
     setLocalError("");
     setErrors({});
     setSaving(true);
     try {
-      const body = Object.fromEntries(editFields.map((f) => [f.api, String(values[f.key]).trim()]));
-      const updated = await apiFetch("/company/", { method: "PATCH", body: JSON.stringify(body) });
+      const formData = new FormData();
+      
+      // Add text fields - only include non-empty values
+      editFields.forEach((f) => {
+        const value = String(values[f.key] || "").trim();
+        if (value) {
+          formData.append(f.api, value);
+        }
+      });
+      
+      // Add logo if selected
+      if (logoFile) {
+        formData.append('logo', logoFile);
+      }
+      
+      // Get the token
+      const auth = JSON.parse(localStorage.getItem("seaman_auth"));
+      const token = auth?.access_token;
+      
+      // Get API URL from environment or construct from current location
+      const apiUrl = import.meta.env.VITE_API_URL || `${window.location.protocol}//${window.location.hostname}:8000/api/auth`;
+      
+      const response = await fetch(`${apiUrl}/company/`, {
+        method: 'PATCH',
+        headers: {
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        },
+        body: formData,
+      });
+      
+      if (!response.ok) {
+        let errorMsg = 'Failed to save company details';
+        try {
+          const errorData = await response.json();
+          errorMsg = errorData.detail || errorData.message || errorMsg;
+        } catch {
+          // Couldn't parse error response
+        }
+        throw new Error(errorMsg);
+      }
+      
+      const updated = await response.json();
       success('Company details updated successfully');
       onSaved(updated);
     } catch (err) {
@@ -88,7 +166,42 @@ function EditCompanyModal({ company, onClose, onSaved, error: formError, success
   return (
     <Modal title="Edit company details" onClose={onClose} wide>
       <form onSubmit={submit}>
-        <div className="grid gap-4 sm:grid-cols-2">
+        {/* Logo Upload Section */}
+        <div className="mb-4 border-b border-slate-200 pb-4">
+          <label className="block text-sm font-medium text-slate-700 mb-2">Company Logo</label>
+          <div className="flex items-center gap-4">
+            {logoPreview && (
+              <img
+                src={logoPreview}
+                alt="Logo preview"
+                className="size-16 rounded-md border border-slate-200 bg-white object-contain shrink-0"
+              />
+            )}
+            <div className="flex-1 min-w-0">
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml"
+                onChange={handleLogoChange}
+                disabled={saving}
+                className="block w-full text-sm text-slate-500
+                  file:mr-4 file:py-2 file:px-4
+                  file:rounded-md file:border-0
+                  file:text-sm file:font-medium
+                  file:bg-red-50 file:text-tide-dark
+                  hover:file:bg-red-100 file:cursor-pointer"
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                JPEG, PNG, GIF, WebP or SVG (max 5MB)
+              </p>
+              {logoError && (
+                <p className="mt-2 text-sm text-red-600">{logoError}</p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Company Details Fields */}
+        <div className="grid gap-3 sm:grid-cols-2">
           {editFields.map((f) => (
             <Input
               key={f.key}
@@ -99,18 +212,19 @@ function EditCompanyModal({ company, onClose, onSaved, error: formError, success
               required={f.required}
               maxLength={f.maxLength}
               error={errors[f.key]}
+              upper={f.upper}
               containerClassName={f.wide ? 'sm:col-span-2' : ''}
             />
           ))}
         </div>
 
         {localError && (
-          <p role="alert" className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
             {localError}
           </p>
         )}
 
-        <div className="mt-6 flex justify-end gap-2">
+        <div className="mt-4 flex justify-end gap-2">
           <Button
             variant={BUTTON_VARIANTS.SECONDARY}
             type="button"
@@ -223,9 +337,9 @@ export default function ProfilePage() {
   const { user, updateCompany } = useAuth();
   const isAdmin = user?.role === "admin";
   const [company, setCompany] = useState(null);
+  const [logoVersion, setLogoVersion] = useState(0);
   const [error, setError] = useState("");
   const [modal, setModal] = useState(null); // "edit" | "password"
-  const [saved, setSaved] = useState(false);
 
   const { notifications, removeNotification, success, error: showError } = useNotification();
 
@@ -240,35 +354,30 @@ export default function ProfilePage() {
 
   function handleSaved(updated) {
     setCompany(updated);
+    setLogoVersion(Date.now());
     updateCompany(updated);
     setModal(null);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
   }
 
   const fy = company?.financialYear;
 
   return (
     <PageLayout
+      className={PAGE_WIDTH_CLASS}
       header={
-        <div>
-          <h1 className="text-2xl font-bold text-ink">Company Profile</h1>
-          <p className="text-sm text-slate-600 mt-1">Your company details and account</p>
-        </div>
+        <PageHeader
+          title="Company Profile"
+          description="Your company details and account"
+          spacing="none"
+        />
       }
     >
-      <div className="mx-auto max-w-4xl space-y-5">
+      <div className="space-y-5">
         {error && (
           <div className="rounded-md bg-red-50 border border-red-200 p-4 text-sm text-red-700">
             {error}
           </div>
         )}
-        {saved && (
-          <div className="rounded-md bg-green-50 border border-green-200 p-4 text-sm text-green-800">
-            Company details updated successfully.
-          </div>
-        )}
-
         {company && (
           <>
             <Card
@@ -289,7 +398,7 @@ export default function ProfilePage() {
               <div className="mb-5 flex items-center gap-4">
                 {company.logoUrl ? (
                   <img
-                    src={company.logoUrl}
+                    src={getFullLogoUrl(company.logoUrl, logoVersion)}
                     alt={`${company.company} logo`}
                     className="size-16 rounded-md border border-slate-200 bg-white object-contain"
                   />

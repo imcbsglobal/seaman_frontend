@@ -58,7 +58,7 @@ export default function Table({
       if (aValue === null || aValue === undefined) return 1;
       if (bValue === null || bValue === undefined) return -1;
 
-      let comparison = 0;
+      let comparison;
       if (typeof aValue === 'string') {
         comparison = aValue.localeCompare(bValue);
       } else if (typeof aValue === 'number') {
@@ -149,15 +149,15 @@ export default function Table({
       {/* Table */}
       {paginatedData.length > 0 ? (
         <>
-          <div className="flex h-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white">
+          <div className="flex h-full flex-col overflow-hidden rounded-md border border-slate-200 bg-white">
             {/* Table Container with Internal Scrollbar */}
             <div className="overflow-x-auto overflow-y-auto flex-1" style={{ maxHeight: '600px' }}>
               <table className="w-full text-left text-sm border-collapse bg-white">
                 {/* Header */}
                 <thead className="sticky top-0 z-10">
-                  <tr className="border-b border-slate-200 bg-slate-200">
+                  <tr className="border-b border-slate-200 bg-slate-100">
                     {selectable && (
-                      <th className={`${cellPadding} ${rowHeight} w-10 font-bold text-slate-900 text-xs uppercase tracking-wide`}>
+                      <th                       className={`${cellPadding} ${rowHeight} w-10 font-semibold text-slate-700 text-xs uppercase tracking-wide`}>
                         <input
                           type="checkbox"
                           checked={selectedRows.size === paginatedData.length && paginatedData.length > 0}
@@ -170,7 +170,7 @@ export default function Table({
                       <th
                         key={col.key}
                         onClick={() => col.sortable && sortable && handleSort(col.key)}
-                        className={`${cellPadding} ${rowHeight} font-bold text-slate-900 text-xs uppercase tracking-wide ${
+                        className={`${cellPadding} ${rowHeight} font-semibold text-slate-700 text-xs uppercase tracking-wide ${
                           col.sortable && sortable ? 'cursor-pointer hover:text-slate-700 transition-colors' : ''
                         } ${col.width || ''}`}
                       >
@@ -199,7 +199,7 @@ export default function Table({
                     <tr
                       key={row.id || idx}
                       onClick={() => onRowClick?.(row)}
-                      className="cursor-pointer border-b border-slate-200 transition-colors hover:bg-red-50/60 last:border-b-0"
+                      className={`border-b border-slate-100 transition-colors hover:bg-red-50/60 last:border-b-0 ${onRowClick ? 'cursor-pointer' : ''}`}
                     >
                       {selectable && (
                         <td className={`${cellPadding} ${rowHeight}`} onClick={e => e.stopPropagation()}>

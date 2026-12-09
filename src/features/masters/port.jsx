@@ -1,4 +1,5 @@
 import MasterPageNew from "../../shared/MasterPageNew";
+import MasterPageWithNav from "../../shared/MasterPageWithNav";
 
 const columns = [
   { key: "code", label: "Code", sortable: true },
@@ -14,14 +15,16 @@ const defaults = { code: "", name: "" };
 
 export default function PortMaster() {
   return (
-    <MasterPageNew
-      title="Port Master"
-      description="Seaports used in sea freight operations."
-      noun="port"
-      endpoint="/masters/ports/"
-      columns={columns}
-      fields={fields}
-      defaults={defaults}
-    />
+    <MasterPageWithNav>
+      <MasterPageNew
+        title="Port Master"
+        description="Seaports used in sea freight operations."
+        noun="port"
+        endpoint="/masters/ports/"
+        columns={columns}
+        fields={fields}
+        defaults={defaults}
+      />
+    </MasterPageWithNav>
   );
 }

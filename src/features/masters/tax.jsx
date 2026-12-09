@@ -1,4 +1,5 @@
 import MasterPageNew from "../../shared/MasterPageNew";
+import MasterPageWithNav from "../../shared/MasterPageWithNav";
 
 const columns = [
   { key: "code", label: "Code", sortable: true },
@@ -72,14 +73,16 @@ const defaults = {
 
 export default function TaxMaster() {
   return (
-    <MasterPageNew
-      title="Tax Master"
-      description="Tax rates and components (GST, VAT, etc.) applied to items and invoices."
-      noun="tax"
-      endpoint="/masters/taxes/"
-      columns={columns}
-      fields={fields}
-      defaults={defaults}
-    />
+    <MasterPageWithNav>
+      <MasterPageNew
+        title="Tax Master"
+        description="Tax rates and components (GST, VAT, etc.) applied to items and invoices."
+        noun="tax"
+        endpoint="/masters/taxes/"
+        columns={columns}
+        fields={fields}
+        defaults={defaults}
+      />
+    </MasterPageWithNav>
   );
 }

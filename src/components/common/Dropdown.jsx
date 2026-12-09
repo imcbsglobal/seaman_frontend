@@ -78,7 +78,7 @@ export default function Dropdown({
   return (
     <div className={`block ${containerClassName}`} ref={containerRef}>
       {label && (
-        <label className="mb-1 block text-xs font-semibold text-slate-700">
+        <label className="mb-1 block text-sm font-medium text-slate-700">
           {label}
           {required && <span className="text-red-600">*</span>}
         </label>
@@ -89,7 +89,7 @@ export default function Dropdown({
           type="button"
           disabled={disabled}
           onClick={() => !disabled && setIsOpen(!isOpen)}
-          className={`w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-left text-sm outline-none transition-colors focus:border-tide focus:ring-2 focus:ring-tide/25 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 ${
+          className={`w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-left text-sm outline-none transition-colors focus:border-tide focus:ring-2 focus:ring-tide/25 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 ${
             error ? 'border-red-500 focus:border-red-500 focus:ring-red-500/25' : ''
           } ${className}`}
         >
@@ -113,7 +113,7 @@ export default function Dropdown({
                 <input
                   type="text"
                   placeholder="Search..."
-                  className="w-full rounded px-2 py-1.5 text-xs border border-slate-200 outline-none focus:border-tide focus:ring-1 focus:ring-tide/50"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-tide focus:ring-2 focus:ring-tide/25"
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
                   autoFocus

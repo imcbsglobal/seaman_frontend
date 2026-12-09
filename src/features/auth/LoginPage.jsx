@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import {
   AlertCircle,
-  Loader2,
   Mail,
   User,
   Lock,
@@ -13,24 +12,20 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "./AuthContext";
+import { Button } from "../../components";
+import { FIELD_CONTROL_CLASS, FIELD_LABEL_CLASS } from "../../utils/uiStyles";
 
-/*
-  Palette (from the Seaman logo: red, black and white, kept muted for a corporate feel):
-    Burgundy #8B1A2D -> #5F1220 -> #2A0E14   Brand red #C8102E (buttons, accents only)
-    Charcoal #2A0E14 / #374151   White and light greys from Tailwind slate
-  The artwork is drawn in code (SVG + CSS): no images to download, no extra packages.
-*/
+/* The artwork uses the shared tide-red and slate theme. */
 
-const fieldClass =
-  "block w-full rounded-lg border border-slate-300 bg-white py-3 pl-11 pr-11 text-[15px] text-slate-900 placeholder:text-slate-400 outline-none transition hover:border-slate-400 focus:border-[#C8102E] focus:ring-4 focus:ring-[#C8102E]/15";
-const labelClass = "block text-sm font-medium text-slate-700";
+const fieldClass = `${FIELD_CONTROL_CLASS} pl-11 pr-11`;
+const labelClass = FIELD_LABEL_CLASS;
 const iconClass =
-  "pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400 peer-focus:text-[#C8102E]";
+  "pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400 peer-focus:text-tide";
 
 /* ---------- helpers for the artwork ---------- */
 
 // Container colours: brand red, steel blue, and neutrals
-const boxColors = ["#A61E33", "#F3F4F6", "#374151", "#D1D5DB", "#7F1D2D", "#9CA3AF", "#FFFFFF"];
+const boxColors = ["#bd171e", "#f3f1ef", "#4b4540", "#d7d1cb", "#991219", "#aaa19a", "#ffffff"];
 const rows = [
   { y: 195, start: 0, count: 8 },
   { y: 175, start: 0, count: 7 },
@@ -112,13 +107,13 @@ function Globe() {
     >
       <defs>
         <radialGradient id="globeFill" cx="35%" cy="30%" r="80%">
-          <stop offset="0%" stopColor="#8A3A48" stopOpacity="0.9" />
-          <stop offset="60%" stopColor="#4A1220" stopOpacity="0.95" />
-          <stop offset="100%" stopColor="#1A1114" stopOpacity="1" />
+          <stop offset="0%" stopColor="#7c1419" stopOpacity="0.9" />
+          <stop offset="60%" stopColor="#64151a" stopOpacity="0.95" />
+          <stop offset="100%" stopColor="#1c1917" stopOpacity="1" />
         </radialGradient>
         <radialGradient id="globeGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="70%" stopColor="#F87171" stopOpacity="0" />
-          <stop offset="100%" stopColor="#FCA5A5" stopOpacity="0.22" />
+          <stop offset="70%" stopColor="#d95f62" stopOpacity="0" />
+          <stop offset="100%" stopColor="#eba09e" stopOpacity="0.22" />
         </radialGradient>
         <clipPath id="globeClip">
           <circle cx="430" cy="190" r="100" />
@@ -128,7 +123,7 @@ function Globe() {
       <circle cx="430" cy="190" r="130" fill="url(#globeGlow)" className="globe-pulse" />
       <circle cx="430" cy="190" r="100" fill="url(#globeFill)" />
 
-      <g clipPath="url(#globeClip)" fill="none" stroke="#FECACA" strokeOpacity="0.38" strokeWidth="1">
+      <g clipPath="url(#globeClip)" fill="none" stroke="#f6c6c4" strokeOpacity="0.38" strokeWidth="1">
         {/* latitude lines */}
         {[-60, -30, 0, 30, 60].map((dy) => {
           const rx = Math.sqrt(100 * 100 - dy * dy);
@@ -225,25 +220,25 @@ function ShipScene() {
         <rect x="104" y="138" width="32" height="27" fill="#fff" />
         <polygon points="136,138 146,132 146,159 136,165" fill="#CBD5E1" />
         <polygon points="104,138 114,132 146,132 136,138" fill="#F1F5F9" />
-        <rect x="110" y="146" width="20" height="7" fill="#9E0B25" />
+        <rect x="110" y="146" width="20" height="7" fill="#991219" />
         {[98, 112, 126].map((x) => (
-          <rect key={x} x={x} y="180" width="9" height="8" fill="#9E0B25" />
+          <rect key={x} x={x} y="180" width="9" height="8" fill="#991219" />
         ))}
         {[98, 112, 126].map((x) => (
-          <rect key={x} x={x} y="196" width="9" height="8" fill="#9E0B25" />
+          <rect key={x} x={x} y="196" width="9" height="8" fill="#991219" />
         ))}
         {/* Funnel with the brand red */}
-        <rect x="134" y="108" width="14" height="30" fill="#C8102E" />
+        <rect x="134" y="108" width="14" height="30" fill="#bd171e" />
         <rect x="134" y="118" width="14" height="5" fill="#fff" />
-        <rect x="134" y="108" width="14" height="4" fill="#1A1114" />
+        <rect x="134" y="108" width="14" height="4" fill="#1c1917" />
         {/* Mast */}
         <rect x="119" y="118" width="2" height="20" fill="#E2E8F0" />
 
         {/* Hull */}
-        <path d="M58 215 H560 L526 262 H104 Z" fill="#2A1519" />
-        <path d="M66 226 H554 L548 234 H72 Z" fill="#C8102E" />
+        <path d="M58 215 H560 L526 262 H104 Z" fill="#332322" />
+        <path d="M66 226 H554 L548 234 H72 Z" fill="#bd171e" />
         <path d="M58 215 H560 L557 219 H61 Z" fill="#E2E8F0" />
-        <path d="M104 262 H526 L520 270 H110 Z" fill="#1A1114" />
+        <path d="M104 262 H526 L520 270 H110 Z" fill="#1c1917" />
       </g>
     </svg>
   );
@@ -254,13 +249,13 @@ function Waves() {
     <div className="pointer-events-none absolute bottom-0 left-0 h-[16%] w-full overflow-hidden" aria-hidden="true">
       <svg viewBox="0 0 1000 160" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
         <g className="wave-slow">
-          <path d={wavePath(58, 14)} fill="#7A1626" fillOpacity="0.95" />
+          <path d={wavePath(58, 14)} fill="#991219" fillOpacity="0.95" />
         </g>
         <g className="wave-mid">
-          <path d={wavePath(84, 12)} fill="#5A111F" />
+          <path d={wavePath(84, 12)} fill="#7c1419" />
         </g>
         <g className="wave-fast">
-          <path d={wavePath(114, 10)} fill="#2A0E14" />
+          <path d={wavePath(114, 10)} fill="#1c1917" />
         </g>
       </svg>
     </div>
@@ -331,7 +326,7 @@ function BrandPanel() {
       ref={panel}
       onMouseMove={handleMove}
       onMouseLeave={handleLeave}
-      className="brand-panel relative hidden overflow-hidden bg-gradient-to-br from-[#8B1A2D] via-[#5F1220] to-[#2A0E14] text-white lg:block"
+      className="brand-panel relative hidden overflow-hidden bg-gradient-to-br from-tide via-tide-dark to-slate-900 text-white lg:block"
     >
       <Layer dx={-4} dy={-3}>
         <Backdrop />
@@ -430,7 +425,7 @@ export default function LoginPage() {
       <BrandPanel />
 
       {/* Mobile brand header */}
-      <div className="bg-gradient-to-br from-[#8B1A2D] via-[#5F1220] to-[#2A0E14] px-6 py-6 text-white lg:hidden">
+      <div className="bg-gradient-to-br from-tide via-tide-dark to-slate-900 px-6 py-6 text-white lg:hidden">
         <div className="flex items-center gap-3">
           <span className="rounded-md bg-white p-1.5">
             <img src="/seaman.jpeg" alt="" className="h-8 w-auto" />
@@ -444,13 +439,13 @@ export default function LoginPage() {
 
       {/* Form side */}
       <main className="relative flex items-center justify-center overflow-hidden px-6 py-12 lg:min-h-screen">
-        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#C8102E]/[0.08] blur-3xl" />
+        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-tide/[0.08] blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-slate-900/[0.06] blur-3xl" />
 
-        <div className="form-reveal relative w-full max-w-[420px] rounded-2xl border border-slate-200 bg-white p-8 shadow-[0_20px_50px_-20px_rgba(10,27,52,0.25)] sm:p-9">
-          <div className="absolute inset-x-0 top-0 h-1 rounded-t-2xl bg-gradient-to-r from-[#2A1519] via-[#9E0B25] to-[#C8102E]" />
+        <div className="form-reveal relative w-full max-w-md rounded-md border border-slate-200 bg-white p-8 shadow-sm">
+          <div className="absolute inset-x-0 top-0 h-1 rounded-t-md bg-gradient-to-r from-ink-soft via-tide-dark to-tide" />
 
-          <h2 className="text-3xl font-bold tracking-tight text-slate-900">Welcome back</h2>
+          <h2 className="text-2xl font-semibold tracking-tight text-ink">Welcome back</h2>
           <p className="mt-2 text-sm text-slate-600">
             Sign in with the email, username and password for your Seaman account.
           </p>
@@ -459,9 +454,9 @@ export default function LoginPage() {
             <div
               key={shakeKey}
               role="alert"
-              className="shake mt-6 flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3"
+              className="shake mt-6 flex items-start gap-2.5 rounded-md border border-red-200 bg-red-50 px-3.5 py-3"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#C8102E]" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-tide" />
               <p className="text-sm text-red-800">{error}</p>
             </div>
           )}
@@ -527,22 +522,21 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 transition hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-[#C8102E]"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 transition hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-tide"
                 >
                   {showPassword ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
                 </button>
               </div>
             </div>
 
-            <button
+            <Button
               type="submit"
-              disabled={loading}
-              className="sign-in-btn group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-lg bg-[#C8102E] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-[#C8102E]/25 transition hover:-translate-y-0.5 hover:bg-[#A50D26] hover:shadow-xl hover:shadow-[#C8102E]/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] active:translate-y-0 disabled:translate-y-0 disabled:cursor-not-allowed disabled:bg-slate-400 disabled:shadow-none"
+              loading={loading}
+              fullWidth
+              className="mt-1"
             >
-              <span className="sheen" aria-hidden="true" />
-              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               {loading ? "Signing in…" : "Sign in"}
-            </button>
+            </Button>
           </form>
 
           <p className="mt-7 flex items-center justify-center gap-1.5 text-xs text-slate-500">

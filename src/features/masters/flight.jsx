@@ -1,4 +1,5 @@
 import MasterPageNew from "../../shared/MasterPageNew";
+import MasterPageWithNav from "../../shared/MasterPageWithNav";
 
 const columns = [
   { key: "code", label: "Code", sortable: true },
@@ -14,14 +15,16 @@ const defaults = { code: "", name: "" };
 
 export default function FlightMaster() {
   return (
-    <MasterPageNew
-      title="Flight Master"
-      description="Flights used in air freight operations."
-      noun="flight"
-      endpoint="/masters/flights/"
-      columns={columns}
-      fields={fields}
-      defaults={defaults}
-    />
+    <MasterPageWithNav>
+      <MasterPageNew
+        title="Flight Master"
+        description="Flights used in air freight operations."
+        noun="flight"
+        endpoint="/masters/flights/"
+        columns={columns}
+        fields={fields}
+        defaults={defaults}
+      />
+    </MasterPageWithNav>
   );
 }

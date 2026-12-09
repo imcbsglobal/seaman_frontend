@@ -1,4 +1,5 @@
 import MasterPageNew from "../../shared/MasterPageNew";
+import MasterPageWithNav from "../../shared/MasterPageWithNav";
 
 const columns = [
   { key: "code", label: "Code", sortable: true },
@@ -14,14 +15,16 @@ const defaults = { code: "", name: "" };
 
 export default function LineMaster() {
   return (
-    <MasterPageNew
-      title="Line Master"
-      description="Shipping lines used in sea freight operations."
-      noun="line"
-      endpoint="/masters/lines/"
-      columns={columns}
-      fields={fields}
-      defaults={defaults}
-    />
+    <MasterPageWithNav>
+      <MasterPageNew
+        title="Line Master"
+        description="Shipping lines used in sea freight operations."
+        noun="line"
+        endpoint="/masters/lines/"
+        columns={columns}
+        fields={fields}
+        defaults={defaults}
+      />
+    </MasterPageWithNav>
   );
 }

@@ -1,4 +1,5 @@
 import MasterPageNew from "../../shared/MasterPageNew";
+import MasterPageWithNav from "../../shared/MasterPageWithNav";
 
 const columns = [
   { key: "code", label: "Code", sortable: true },
@@ -14,14 +15,16 @@ const defaults = { code: "", name: "" };
 
 export default function CargoSizeMaster() {
   return (
-    <MasterPageNew
-      title="Cargo Size Master"
-      description="Container and cargo sizes used in freight operations."
-      noun="cargo size"
-      endpoint="/masters/cargo-sizes/"
-      columns={columns}
-      fields={fields}
-      defaults={defaults}
-    />
+    <MasterPageWithNav>
+      <MasterPageNew
+        title="Cargo Size Master"
+        description="Container and cargo sizes used in freight operations."
+        noun="cargo size"
+        endpoint="/masters/cargo-sizes/"
+        columns={columns}
+        fields={fields}
+        defaults={defaults}
+      />
+    </MasterPageWithNav>
   );
 }

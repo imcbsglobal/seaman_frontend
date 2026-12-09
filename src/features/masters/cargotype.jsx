@@ -1,4 +1,5 @@
 import MasterPageNew from "../../shared/MasterPageNew";
+import MasterPageWithNav from "../../shared/MasterPageWithNav";
 
 const columns = [
   { key: "code", label: "Code", sortable: true },
@@ -14,14 +15,16 @@ const defaults = { code: "", name: "" };
 
 export default function CargoTypeMaster() {
   return (
-    <MasterPageNew
-      title="Cargo Type Master"
-      description="Types of cargo handled in freight operations."
-      noun="cargo type"
-      endpoint="/masters/cargo-types/"
-      columns={columns}
-      fields={fields}
-      defaults={defaults}
-    />
+    <MasterPageWithNav>
+      <MasterPageNew
+        title="Cargo Type Master"
+        description="Types of cargo handled in freight operations."
+        noun="cargo type"
+        endpoint="/masters/cargo-types/"
+        columns={columns}
+        fields={fields}
+        defaults={defaults}
+      />
+    </MasterPageWithNav>
   );
 }

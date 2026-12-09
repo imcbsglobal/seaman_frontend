@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import MasterPageNew from "../../shared/MasterPageNew";
+import MasterPageWithNav from "../../shared/MasterPageWithNav";
+import PageHeader from "../../shared/PageHeader";
 import { apiFetch } from "../../shared/api";
 
 const columns = [
@@ -11,7 +13,7 @@ const columns = [
 
 const baseFields = [
   { name: "code", label: "Code", required: true, maxLength: 20, type: "text", placeholder: "BILL001" },
-  { name: "name", label: "Name", required: true, type: "text", placeholder: "Service Name" },
+  { name: "name", label: "Name", required: true, type: "text", placeholder: "Service Name", upper: true },
   { name: "print_description", label: "Print Description", type: "text", placeholder: "Description for print" },
   { name: "tax_id", label: "Tax", type: "dropdown", placeholder: "Select Tax", required: false, options: [] },
 ];
@@ -50,19 +52,33 @@ export default function BillingItemMaster() {
   }, []);
 
   if (loading) {
-    return <div className="p-4">Loading taxes...</div>;
+    return (
+      <MasterPageWithNav>
+        <div className="mx-auto w-full max-w-7xl">
+          <PageHeader
+            title="Billing Item Master"
+            description="Billing items used for creating invoices and quotations."
+          />
+          <div className="rounded-md border border-slate-200 bg-white p-4 text-sm text-slate-600">
+            Loading tax options…
+          </div>
+        </div>
+      </MasterPageWithNav>
+    );
   }
 
   return (
-    <MasterPageNew
-      title="Billing Item Master"
-      description="Billing items used for creating invoices and quotations."
-      noun="billing item"
-      endpoint="/masters/billing-items/"
-      columns={columns}
-      fields={fields}
-      defaults={defaults}
-    />
+    <MasterPageWithNav>
+      <MasterPageNew
+        title="Billing Item Master"
+        description="Billing items used for creating invoices and quotations."
+        noun="billing item"
+        endpoint="/masters/billing-items/"
+        columns={columns}
+        fields={fields}
+        defaults={defaults}
+      />
+    </MasterPageWithNav>
   );
 }
 

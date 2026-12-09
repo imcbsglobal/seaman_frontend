@@ -8,18 +8,9 @@ export default function PageLayout({
   className = '',
 }) {
   return (
-    <div className={`h-full w-full bg-foam overflow-hidden flex flex-col ${className}`}>
-      {/* Header */}
-      {header && (
-        <div className="flex-shrink-0 border-b border-slate-200 bg-white px-6 py-4">
-          {header}
-        </div>
-      )}
-
-      {/* Main Content */}
-      <div className="flex-1 overflow-auto px-6 py-4">
-        {children}
-      </div>
+    <div className={`w-full ${className}`}>
+      {header && <div className="mb-6">{header}</div>}
+      {children}
     </div>
   );
 }

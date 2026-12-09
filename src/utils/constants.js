@@ -78,12 +78,12 @@ export const EXPORT_FORMATS = {
 
 // Colors (matching Tailwind theme)
 export const COLORS = {
-  INK: '#0e2233',
-  INK_SOFT: '#17344b',
-  TIDE: '#1f8a8a',
-  TIDE_DARK: '#176d6d',
-  FOAM: '#f3f6f7',
-  BRASS: '#c8963e',
+  INK: '#1c1917',
+  INK_SOFT: '#332322',
+  TIDE: '#bd171e',
+  TIDE_DARK: '#991219',
+  FOAM: '#ffffff',
+  BRASS: '#c98627',
 };
 
 // Button Sizes

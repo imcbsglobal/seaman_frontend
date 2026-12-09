@@ -13,8 +13,8 @@ export default function Modal({ title, onClose, wide, children }) {
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div role="dialog" aria-modal="true" aria-label={title} className={`w-full ${wide ? "max-w-3xl" : "max-w-2xl"} rounded-md bg-white shadow-xl flex flex-col`}>
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
+      <div role="dialog" aria-modal="true" aria-label={title} className={`w-full ${wide ? "max-w-3xl" : "max-w-2xl"} max-h-[90vh] rounded-md bg-white shadow-xl flex flex-col`}>
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 shrink-0">
           <h2 className="text-base font-semibold text-ink">{title}</h2>
           <button
             onClick={onClose}
@@ -24,7 +24,7 @@ export default function Modal({ title, onClose, wide, children }) {
             <X size={18} />
           </button>
         </div>
-        <div className="p-5">{children}</div>
+        <div className="p-5 overflow-y-auto [scrollbar-gutter:stable]">{children}</div>
       </div>
     </div>
   );

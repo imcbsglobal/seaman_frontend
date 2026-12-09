@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./features/auth/AuthContext";
+import { ToastProvider } from "./context/ToastContext.jsx";
 import LoginPage from "./features/auth/LoginPage";
 import SuperAdminLoginPage from "./features/auth/SuperAdminLoginPage";
 import DashboardLayout from "./features/dashboard/DashboardLayout";
@@ -50,7 +51,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppRoutes />
+        <ToastProvider>
+          <AppRoutes />
+        </ToastProvider>
       </AuthProvider>
     </BrowserRouter>
   );

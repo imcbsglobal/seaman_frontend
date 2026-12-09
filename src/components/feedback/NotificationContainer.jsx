@@ -18,7 +18,7 @@ export default function NotificationContainer({
   };
 
   return (
-    <div className={`fixed ${positionClasses[position]} z-50 max-w-sm space-y-2 pointer-events-none`}>
+    <div className={`fixed ${positionClasses[position]} z-50 w-[calc(100vw-2rem)] max-w-sm space-y-2 pointer-events-none`}>
       {notifications.map(notification => (
         <div key={notification.id} className="pointer-events-auto">
           <Toast

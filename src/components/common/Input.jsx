@@ -24,6 +24,7 @@ export default function Input({
   autoComplete,
   showPasswordToggle = false,
   capitalizeFullName = false,
+  upper = false,
   ...props
 }) {
   const [showPassword, setShowPassword] = useState(false);
@@ -35,12 +36,15 @@ export default function Input({
         .replace(/[^a-zA-Z\s]/g, '') // Allow only letters and spaces
         .toUpperCase(); // Convert to all uppercase
       onChange({ ...e, target: { ...e.target, value: uppercaseValue } });
+    } else if (upper) {
+      const uppercaseValue = e.target.value.toUpperCase();
+      onChange({ ...e, target: { ...e.target, value: uppercaseValue } });
     } else {
       onChange(e);
     }
   };
 
-  const baseClasses = 'w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm outline-none transition-colors placeholder:text-slate-400';
+  const baseClasses = 'w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition-colors placeholder:text-slate-400';
   const focusClasses = 'focus:border-tide focus:ring-2 focus:ring-tide/25';
   const errorClasses = error ? 'border-red-500 focus:border-red-500 focus:ring-red-500/25' : '';
   const disabledClasses = disabled ? 'bg-slate-50 text-slate-500 cursor-not-allowed' : '';
@@ -54,7 +58,7 @@ export default function Input({
   return (
     <div className={`block ${containerClassName}`}>
       {label && (
-        <label className="mb-1 block text-xs font-semibold text-slate-700">
+        <label className="mb-1 block text-sm font-medium text-slate-700">
           {label}
           {required && <span className="text-red-600">*</span>}
         </label>

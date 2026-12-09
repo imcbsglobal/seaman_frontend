@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Printer, X } from "lucide-react";
 import BillOfLading from "./BillOfLading";
-
-const iconBtn =
-  "grid size-8 place-items-center rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-tide";
+import { Button } from "../../../components";
+import { ICON_BUTTON_CLASS } from "../../../utils/uiStyles";
 
 // Full-screen preview of the Ocean Bill of Lading, one BL per page.
 export default function BlPreview({ job, bls, startIndex = 0, original, onClose }) {
@@ -29,38 +28,39 @@ export default function BlPreview({ job, bls, startIndex = 0, original, onClose 
         }
       `}</style>
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-300 bg-white px-4 py-2">
-        <h2 className="mr-2 text-base font-semibold text-ink">B/L Printout</h2>
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-3">
+        <h2 className="mr-2 text-2xl font-semibold text-ink">B/L Printout</h2>
 
-        <button className={iconBtn} onClick={() => setI(0)} disabled={i === 0} aria-label="First page">
+        <button className={ICON_BUTTON_CLASS} onClick={() => setI(0)} disabled={i === 0} aria-label="First page">
           <ChevronsLeft size={16} />
         </button>
-        <button className={iconBtn} onClick={() => setI(i - 1)} disabled={i === 0} aria-label="Previous page">
+        <button className={ICON_BUTTON_CLASS} onClick={() => setI(i - 1)} disabled={i === 0} aria-label="Previous page">
           <ChevronLeft size={16} />
         </button>
         <span className="px-1 text-sm text-slate-600">
           Page {i + 1} of {bls.length}
         </span>
-        <button className={iconBtn} onClick={() => setI(i + 1)} disabled={i === last} aria-label="Next page">
+        <button className={ICON_BUTTON_CLASS} onClick={() => setI(i + 1)} disabled={i === last} aria-label="Next page">
           <ChevronRight size={16} />
         </button>
-        <button className={iconBtn} onClick={() => setI(last)} disabled={i === last} aria-label="Last page">
+        <button className={ICON_BUTTON_CLASS} onClick={() => setI(last)} disabled={i === last} aria-label="Last page">
           <ChevronsRight size={16} />
         </button>
 
         <div className="ml-auto flex gap-2">
-          <button
+          <Button
             onClick={() => window.print()}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-tide bg-tide px-3 text-sm font-medium text-white hover:bg-tide-dark focus-visible:outline-2 focus-visible:outline-tide"
+            icon={Printer}
           >
-            <Printer size={15} /> Print
-          </button>
-          <button
+            Print
+          </Button>
+          <Button
             onClick={onClose}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-tide"
+            variant="secondary"
+            icon={X}
           >
-            <X size={15} /> Close
-          </button>
+            Close
+          </Button>
         </div>
       </div>
 
