@@ -3,7 +3,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { company } from "../../shared/company";
 import { menu } from "../registry";
 import { useAuth } from "../auth/AuthContext";
-import { Building2, ChevronDown, LogOut } from "lucide-react";
+import { Building2, ChevronDown, LogOut, Wrench, Users } from "lucide-react";
 import { fmtDate } from "../../shared/format";
 
 export default function Sidebar({ open, onNavigate }) {
@@ -84,6 +84,30 @@ export default function Sidebar({ open, onNavigate }) {
             >
               <Building2 size={16} />
               Company profile
+            </NavLink>
+            <NavLink
+              to="/user-control/assignment"
+              role="menuitem"
+              onClick={() => {
+                setAccountOpen(false);
+                onNavigate?.();
+              }}
+              className="flex w-full items-center gap-2 rounded border-t border-slate-100 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
+            >
+              <Users size={16} />
+              User Control
+            </NavLink>
+            <NavLink
+              to="/developer/clear-data"
+              role="menuitem"
+              onClick={() => {
+                setAccountOpen(false);
+                onNavigate?.();
+              }}
+              className="flex w-full items-center gap-2 rounded border-t border-slate-100 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
+            >
+              <Wrench size={16} />
+              Developer Option
             </NavLink>
             <button
               role="menuitem"

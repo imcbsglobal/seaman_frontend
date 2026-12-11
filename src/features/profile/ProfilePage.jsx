@@ -423,7 +423,7 @@ export default function ProfilePage() {
               </dl>
             </Card>
 
-            <Card title="License and Financial Year">
+            {/* <Card title="License and Financial Year">
               <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
                 <Row label="Client ID" value={company.clientId} />
                 <Row label="Currency" value={company.currencyCode} />
@@ -435,7 +435,7 @@ export default function ProfilePage() {
               <p className="mt-4 text-xs text-slate-500">
                 Country, currency and financial year are set when the company is created and can't be changed here.
               </p>
-            </Card>
+            </Card> */}
           </>
         )}
 

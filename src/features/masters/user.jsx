@@ -7,16 +7,23 @@ const columns = [
   { key: "username", label: "Username", sortable: true },
   { key: "email", label: "Email", sortable: true },
   { key: "phone", label: "Phone", sortable: true },
-  { key: "is_active", label: "Active" },
+  { key: "role", label: "Role", sortable: true, render: (val) => val ? val.charAt(0).toUpperCase() + val.slice(1) : "-" },
+  { key: "is_active", label: "Active", render: (val) => val ? "✓" : "✗" },
 ];
 
 const fields = [
   { name: "code", label: "Code", required: true, maxLength: 20, type: "text", placeholder: "USR001" },
   { name: "name", label: "Full Name", required: true, maxLength: 150, type: "text", placeholder: "John Doe", upper: true },
   { name: "phone", label: "Phone Number", required: true, maxLength: 30, type: "text", placeholder: "9876543210" },
-  { name: "email", label: "Email", required: true, type: "email", placeholder: "john@company.com", wide: true },
+  { name: "email", label: "Email", required: true, type: "email", placeholder: "john@company.com" },
+  { name: "address", label: "Address", maxLength: 255, type: "text", placeholder: "123 Main Street", wide: true },
+  { name: "country", label: "Country", maxLength: 100, type: "text", placeholder: "India", upper: true },
+  { name: "role", label: "Role", type: "dropdown", options: [
+    { value: "user", label: "User" },
+    { value: "admin", label: "Admin" },
+  ], required: true },
   { name: "username", label: "Username", required: true, maxLength: 100, type: "text", placeholder: "john.doe" },
-  { name: "password", label: "Password", maxLength: 100, type: "password", placeholder: "••••••••", wide: true, showPasswordToggle: true },
+  { name: "password", label: "Password", maxLength: 100, type: "password", placeholder: "••••••••", showPasswordToggle: true },
   { name: "is_active", label: "Active", type: "checkbox" },
 ];
 
@@ -27,6 +34,9 @@ const defaults = {
   email: "",
   password: "",
   phone: "",
+  address: "",
+  country: "",
+  role: "user",
   is_active: true,
 };
 

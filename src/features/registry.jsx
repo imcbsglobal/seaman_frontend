@@ -37,14 +37,6 @@ const groups = [
       ["reports/quotation", "Quotation", FileText],
     ],
   },
-  {
-    key: "developer",
-    label: "Developer",
-    icon: Settings,
-    items: [
-      ["developer/clear-data", "Clear Data", Database],
-    ],
-  },
 ];
 
 function placeholder(label) {
@@ -116,6 +108,18 @@ export const routes = groups.flatMap((g) => {
     return { path: `${g.key}/${slug}`, Page: load ? lazy(load) : placeholder(label) };
   });
 });
+
+// Add developer routes separately (not in sidebar menu)
+const developerRoutes = [
+  { path: 'developer/clear-data', Page: lazy(() => import('./developer/clear-data')) },
+];
+
+// Add user control route (not in sidebar menu, accessed from company dropdown)
+const userControlRoutes = [
+  { path: 'user-control/assignment', Page: lazy(() => import('./user-control/assignment')) },
+];
+
+export const routes_extended = [...routes, ...developerRoutes, ...userControlRoutes];
 
 // Export master pages list for use in components
 export { masterPages_list };

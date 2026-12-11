@@ -8,7 +8,7 @@ import DashboardLayout from "./features/dashboard/DashboardLayout";
 import HomePage from "./features/dashboard/HomePage";
 import SuperAdminLayout from "./features/superadmin/SuperAdminLayout";
 import UsersPage from "./features/superadmin/UsersPage";
-import { routes } from "./features/registry";
+import { routes_extended } from "./features/registry";
 import ProfilePage from "./features/profile/ProfilePage";
 
 function AppRoutes() {
@@ -37,7 +37,7 @@ function AppRoutes() {
         >
           <Route index element={<HomePage />} />
           <Route path="profile" element={<ProfilePage />} />
-          {routes.map(({ path, Page }) => (
+          {routes_extended.map(({ path, Page }) => (
             <Route key={path} path={path} element={<Page />} />
           ))}
         </Route>

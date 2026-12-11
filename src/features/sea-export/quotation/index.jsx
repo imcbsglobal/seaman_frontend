@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import {
   Plus, Trash2, RefreshCw, Pencil, ChevronLeft, ChevronRight,
-  X, Save, Loader2, Printer,
+  X, Save, Loader2, Printer, MessageCircle,
 } from 'lucide-react';
 import { apiFetch } from '../../../shared/api';
 import { useToast } from '../../../context/useToast';
@@ -30,6 +30,23 @@ const compactToolBtn = `${SECONDARY_BUTTON_CLASS} !h-8 !px-3 !py-1.5 !text-xs`;
 const compactPrimaryBtn = `${PRIMARY_BUTTON_CLASS} !h-8 !px-3 !py-1.5 !text-xs`;
 const compactAddBtn = `${compactToolBtn} border-tide text-tide hover:bg-red-50`;
 const compactIconBtn = `${ICON_BUTTON_CLASS} !size-8`;
+
+// Read-only status badge (compact, same height as the other inputs)
+const statusBadgeCls = (status) => {
+  const base =
+    'flex h-8 items-center rounded-md border px-2 text-xs font-semibold uppercase tracking-wide';
+  // Same colour pattern as the Quotation Report page
+  switch ((status || 'PENDING').toUpperCase()) {
+    case 'CLOSED':
+      return `${base} border-green-300 bg-green-100 text-green-700`;
+    case 'REJECTED':
+      return `${base} border-red-300 bg-red-100 text-red-700`;
+    case 'PENDING':
+      return `${base} border-yellow-300 bg-yellow-100 text-yellow-700`;
+    default:
+      return `${base} border-slate-300 bg-slate-100 text-slate-700`;
+  }
+};
 
 // ---- Backend endpoint for saved quotations (adjust to your Django URL) ----
 // Expected: GET list, POST create, PUT /<id>/ update, DELETE /<id>/ remove.
@@ -61,24 +78,54 @@ function SectionTitle({ children, aside }) {
   );
 }
 
-function PrintModal({ htmlContent, onClose }) {
+function PrintModal({ htmlContent, onClose, quotation }) {
   const iframeRef = useRef(null);
+  const originalTitle = useRef(document.title);
+
+  const actualHtml = typeof htmlContent === 'string' ? htmlContent : htmlContent?.html;
+  // Remove characters that are not allowed in file names
+  const filename = (typeof htmlContent === 'string' ? '' : htmlContent?.filename || '')
+    .replace(/[\\/:*?"<>|]/g, '-')
+    .trim();
 
   useEffect(() => {
-    if (iframeRef.current && htmlContent) {
-      const doc = iframeRef.current.contentDocument;
-      if (doc) {
-        doc.open();
-        doc.write(htmlContent);
-        doc.close();
-      }
+    const doc = iframeRef.current?.contentDocument;
+    if (doc && actualHtml) {
+      doc.open();
+      doc.write(actualHtml);
+      doc.close();
+      if (filename) doc.title = filename;
     }
-  }, [htmlContent]);
+  }, [actualHtml, filename]);
+
+  // Always restore the page title if the modal is closed
+  useEffect(() => {
+    const title = originalTitle.current;
+    return () => {
+      document.title = title;
+    };
+  }, []);
 
   const handlePrint = () => {
-    if (iframeRef.current) {
-      iframeRef.current.contentWindow.print();
+    const frame = iframeRef.current;
+    if (!frame) return;
+
+    if (filename) {
+      frame.contentDocument.title = filename;
+      document.title = filename; // Chrome uses this one for "Save as PDF"
     }
+
+    const restore = () => {
+      document.title = originalTitle.current;
+    };
+    frame.contentWindow.addEventListener('afterprint', restore, { once: true });
+    window.addEventListener('afterprint', restore, { once: true });
+
+    // Give Chrome time to pick up the new tab title before the print dialog opens
+    setTimeout(() => {
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+    }, 300);
   };
 
   return (
@@ -88,16 +135,10 @@ function PrintModal({ htmlContent, onClose }) {
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <h2 className="text-lg font-semibold text-slate-900">Print Preview</h2>
           <div className="flex items-center gap-3">
-            <button
-              onClick={handlePrint}
-              className={PRIMARY_BUTTON_CLASS}
-            >
+            <button onClick={handlePrint} className={PRIMARY_BUTTON_CLASS}>
               <Printer size={16} /> Print
             </button>
-            <button
-              onClick={onClose}
-              className={iconBtn}
-            >
+            <button onClick={onClose} className={iconBtn}>
               <X size={18} />
             </button>
           </div>
@@ -117,6 +158,191 @@ function PrintModal({ htmlContent, onClose }) {
   );
 }
 
+function ShareViaWhatsAppModal({ quotation, customerPhone, onClose, showToast }) {
+  const [whatsappNumber, setWhatsappNumber] = useState(customerPhone || '');
+
+  const handleShare = () => {
+    // Validate phone number (basic validation)
+    if (!whatsappNumber.trim()) {
+      showToast('Please enter a WhatsApp number', 'error');
+      return;
+    }
+
+    // Format the message with comprehensive quotation details
+    const qId = quotation?.id || 'N/A';
+    const qDate = quotation?.date ? new Date(quotation.date).toLocaleDateString('en-IN', { year: 'numeric', month: '2-digit', day: '2-digit' }) : 'N/A';
+    const validityDate = quotation?.validity_date ? new Date(quotation.validity_date).toLocaleDateString('en-IN', { year: 'numeric', month: '2-digit', day: '2-digit' }) : 'N/A';
+    const customerName = quotation?.customer_detail?.name || quotation?.customer?.name || 'Customer';
+    const lineName = quotation?.line_detail?.name || quotation?.line?.name || 'N/A';
+    const rateType = quotation?.rate_type || 'N/A';
+    const goodsType = quotation?.goods_type || 'N/A';
+    
+    // Get route details
+    const fromPort = quotation?.destination_from_detail?.name || quotation?.destination_from?.name || 'N/A';
+    const toPort = quotation?.destination_to_detail?.name || quotation?.destination_to?.name || 'N/A';
+    
+    // Calculate totals
+    const qTotal = quotation?.details?.reduce((sum, d) => sum + parseFloat(d.total || 0), 0) || 0;
+    const qNet = quotation?.details?.reduce((sum, d) => {
+      const base = (d.quantity || 0) * (d.rate || 0);
+      return sum + base;
+    }, 0) || 0;
+    const qVat = quotation?.details?.reduce((sum, d) => sum + parseFloat(d.vat_amount || 0), 0) || 0;
+    const itemCount = (quotation?.details || []).length;
+
+    // Build detailed line items
+    let lineItemsText = '';
+    (quotation?.details || []).forEach((item, index) => {
+      const itemName = item?.billing_item_detail?.name || item?.billing_item?.name || 'N/A';
+      const qty = parseFloat(item.quantity || 0).toFixed(2);
+      const rate = parseFloat(item.rate || 0).toFixed(2);
+      const total = parseFloat(item.total || 0).toFixed(2);
+      lineItemsText += `${index + 1}. ${itemName} | Qty: ${qty} | Rate: ${rate} | Total: ${total}\n`;
+    });
+
+    const message = `Hi ${customerName},
+
+Here are the quotation details for your reference:
+
+📋 QUOTATION INFORMATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━
+Quotation No: Q${qId}
+Date: ${qDate}
+Valid Till: ${validityDate}
+Customer: ${customerName}
+Shipping Line: ${lineName}
+Rate Type: ${rateType}
+
+📍 ROUTE DETAILS
+━━━━━━━━━━━━━━━━━━━━━━━━━━
+From Port: ${fromPort}
+To Port: ${toPort}
+Goods Type: ${goodsType}
+
+📦 LINE ITEMS (${itemCount} Item${itemCount !== 1 ? 's' : ''})
+━━━━━━━━━━━━━━━━━━━━━━━━━━
+${lineItemsText}
+
+💰 AMOUNT SUMMARY
+━━━━━━━━━━━━━━━━━━━━━━━━━━
+Subtotal: ${qNet}
+VAT/Tax: ${qVat}
+Total Amount: ${qTotal}
+
+Please find the attached quotation for more details and terms & conditions.
+
+Regards,
+Seaman Shipping LLC`;
+
+    // Format phone number: remove any non-digit characters and ensure it starts with country code
+    let formattedNumber = whatsappNumber.replace(/\D/g, '');
+    
+    // If the number doesn't start with country code (less than 10 digits or doesn't start with 91 for India),
+    // add India's country code (91)
+    if (!formattedNumber.match(/^91/) && formattedNumber.length <= 10) {
+      formattedNumber = '91' + formattedNumber;
+    }
+
+    // Create WhatsApp API URL
+    const encodedMessage = encodeURIComponent(message);
+    const whatsappUrl = `https://wa.me/${formattedNumber}?text=${encodedMessage}`;
+
+    // Open WhatsApp in a new window
+    window.open(whatsappUrl, '_blank');
+    showToast('Opening WhatsApp...', 'success');
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="w-full max-w-sm max-h-[90vh] rounded-md bg-white shadow-xl flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 shrink-0">
+          <h2 className="text-lg font-semibold text-slate-900">Share via WhatsApp</h2>
+          <button
+            onClick={onClose}
+            className={iconBtn}
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Body - Scrollable */}
+        <div className="flex-1 overflow-y-auto space-y-4 px-6 py-4">
+          <div>
+            <label className={labelCls}>WhatsApp Number*</label>
+            <input
+              type="text"
+              placeholder="e.g., +91 98765 43210 or 98765 43210"
+              value={whatsappNumber}
+              onChange={(e) => setWhatsappNumber(e.target.value)}
+              className={fieldCls}
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              Enter the customer's WhatsApp number with country code (e.g., +91 for India)
+            </p>
+          </div>
+
+          <div className="rounded-md bg-slate-50 p-3">
+            <p className="text-sm font-medium text-slate-900 mb-2">Message preview:</p>
+            <p className="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed font-mono">
+              {`Hi ${quotation?.customer_detail?.name || quotation?.customer?.name || 'Customer'},
+
+Here are the quotation details for your reference:
+
+📋 QUOTATION INFORMATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Quotation No: Q${quotation?.id}
+Date: ${quotation?.date ? new Date(quotation.date).toLocaleDateString('en-IN', { year: 'numeric', month: '2-digit', day: '2-digit' }) : 'N/A'}
+Valid Till: ${quotation?.validity_date ? new Date(quotation.validity_date).toLocaleDateString('en-IN', { year: 'numeric', month: '2-digit', day: '2-digit' }) : 'N/A'}
+Customer: ${quotation?.customer_detail?.name || quotation?.customer?.name || 'Customer'}
+Shipping Line: ${quotation?.line_detail?.name || quotation?.line?.name || 'N/A'}
+Rate Type: ${quotation?.rate_type || 'N/A'}
+
+📍 ROUTE DETAILS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+From Port: ${quotation?.destination_from_detail?.name || quotation?.destination_from?.name || 'N/A'}
+To Port: ${quotation?.destination_to_detail?.name || quotation?.destination_to?.name || 'N/A'}
+Goods Type: ${quotation?.goods_type || 'N/A'}
+
+📦 LINE ITEMS (${(quotation?.details || []).length} Item${(quotation?.details || []).length !== 1 ? 's' : ''})
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+${(quotation?.details || []).map((item, idx) => `${idx + 1}. ${item?.billing_item_detail?.name || item?.billing_item?.name || 'N/A'} | Qty: ${parseFloat(item.quantity || 0).toFixed(2)} | Rate: ${parseFloat(item.rate || 0).toFixed(2)} | Total: ${parseFloat(item.total || 0).toFixed(2)}`).join('\n')}
+
+💰 AMOUNT SUMMARY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Subtotal: ${((quotation?.details || []).reduce((sum, d) => sum + ((d.quantity || 0) * (d.rate || 0)), 0)).toFixed(2)}
+VAT/Tax: ${((quotation?.details || []).reduce((sum, d) => sum + parseFloat(d.vat_amount || 0), 0)).toFixed(2)}
+Total Amount: ${((quotation?.details || []).reduce((sum, d) => sum + parseFloat(d.total || 0), 0)).toFixed(2)}
+
+Please find the attached quotation for more details and terms & conditions.
+
+Regards,
+Seaman Shipping LLC`}
+            </p>
+          </div>
+        </div>
+
+        {/* Footer - Always visible */}
+        <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-6 py-3 shrink-0">
+          <button
+            onClick={onClose}
+            className={SECONDARY_BUTTON_CLASS}
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleShare}
+            className={PRIMARY_BUTTON_CLASS}
+          >
+            <MessageCircle size={16} /> Share on WhatsApp
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function QuotationForm() {
   const { showToast } = useToast();
   const formatMoney = useCurrencyFormatter();
@@ -128,7 +354,8 @@ export default function QuotationForm() {
     rate_type: 'SPOT',
     destination_from: null,
     destination_to: null,
-    danger_goods: 'NO',
+    goods_type: 'FAK',
+    status: 'PENDING',
     customer_id: null,
   });
 
@@ -151,6 +378,7 @@ export default function QuotationForm() {
   const [busy, setBusy] = useState(false);
   const [hasSavedQuotations, setHasSavedQuotations] = useState(false);
   const [printHtml, setPrintHtml] = useState(null);
+  const [showShareModal, setShowShareModal] = useState(false);
 
   const tableWrapRef = useRef(null);
   const prevCount = useRef(1);
@@ -170,7 +398,7 @@ export default function QuotationForm() {
         setPorts(portsRes.results || portsRes);
         setBillingItems(itemsRes.results || itemsRes);
         setCargoSizes(sizesRes.results || sizesRes);
-        
+
         // Check if there are any saved quotations
         try {
           const quotRes = await apiFetch(`${QUOTATION_URL}?page_size=1`);
@@ -236,12 +464,12 @@ export default function QuotationForm() {
   const totals = lineItems.reduce(
     (acc, r) => {
       const { base, vatAmount, total } = calc(r);
-      return { 
+      return {
         quantity: acc.quantity + (r.quantity || 0),
         rate: acc.rate + (r.rate || 0),
-        net: acc.net + base, 
-        vatTotal: acc.vatTotal + vatAmount, 
-        total: acc.total + total 
+        net: acc.net + base,
+        vatTotal: acc.vatTotal + vatAmount,
+        total: acc.total + total,
       };
     },
     { quantity: 0, rate: 0, net: 0, vatTotal: 0, total: 0 }
@@ -272,10 +500,10 @@ export default function QuotationForm() {
   const applyRecord = (q) => {
     // Extract customer ID from either q.customer_id (old format) or q.customer (new format)
     let custId = q.customer_id ?? q.customer;
-    
+
     // Try to find customer object from customers array first
     let customerObj = customers.find((c) => c.id === custId);
-    
+
     // Fall back to customer_detail if available
     if (!customerObj && q.customer_detail) {
       customerObj = q.customer_detail;
@@ -288,7 +516,8 @@ export default function QuotationForm() {
       rate_type: q.rate_type || 'SPOT',
       destination_from: idOf(q.destination_from),
       destination_to: idOf(q.destination_to),
-      danger_goods: q.danger_goods || 'NO',
+      goods_type: q.goods_type || 'FAK',
+      status: q.status || 'PENDING',
       customer_id: custId !== undefined ? custId : null,
     });
 
@@ -364,6 +593,7 @@ export default function QuotationForm() {
     const rows = lineItems.filter((r) => r.billing_item_id);
     if (!rows.length) return showToast('Add at least one item with Particulars', 'error');
 
+    // NOTE: `status` is intentionally NOT sent - it is read-only on this screen.
     const payload = {
       date: header.date,
       validity_date: header.validity_date || null,
@@ -372,7 +602,7 @@ export default function QuotationForm() {
       rate_type: header.rate_type,
       destination_from: header.destination_from || null,
       destination_to: header.destination_to || null,
-      danger_goods: header.danger_goods,
+      goods_type: header.goods_type,
       include_tax: includeTax,
       details: rows.map((row) => {
         const { vatAmount, total } = calc(row);
@@ -453,12 +683,21 @@ export default function QuotationForm() {
     try {
       const response = await apiFetch(`${QUOTATION_URL}${quotation.id}/print/`);
       if (response.html) {
-        setPrintHtml(response.html);
+        // Store the filename from the backend
+        setPrintHtml({ html: response.html, filename: response.filename });
       }
     } catch (e) {
       console.error('Print error:', e);
       showToast('Failed to generate print', 'error');
     }
+  };
+
+  const handleShareQuotation = () => {
+    if (!savedList[editIndex]) {
+      showToast('Please save the quotation first', 'info');
+      return;
+    }
+    setShowShareModal(true);
   };
 
   const handlePrintLatest = async () => {
@@ -474,7 +713,7 @@ export default function QuotationForm() {
         const latestQuotation = list[list.length - 1];
         const response = await apiFetch(`${QUOTATION_URL}${latestQuotation.id}/print/`);
         if (response.html) {
-          setPrintHtml(response.html);
+          setPrintHtml({ html: response.html, filename: response.filename });
         }
       } catch (e) {
         console.error('Print error:', e);
@@ -486,7 +725,7 @@ export default function QuotationForm() {
       try {
         const response = await apiFetch(`${QUOTATION_URL}${latestQuotation.id}/print/`);
         if (response.html) {
-          setPrintHtml(response.html);
+          setPrintHtml({ html: response.html, filename: response.filename });
         }
       } catch (e) {
         console.error('Print error:', e);
@@ -494,6 +733,8 @@ export default function QuotationForm() {
       }
     }
   };
+
+  const isEdit = mode === 'edit';
 
   if (loading) {
     return (
@@ -503,34 +744,32 @@ export default function QuotationForm() {
     );
   }
 
-  const isEdit = mode === 'edit';
-
   return (
     <div className={`${PAGE_WIDTH_CLASS} flex flex-col gap-2 lg:h-[calc(100vh-3rem)] lg:overflow-hidden`}>
-    <PageHeader
-      title={isEdit ? 'Edit Quotation' : 'New Quotation'}
-      description={isEdit ? `Record ${editIndex + 1} of ${savedList.length}` : undefined}
-      titleClassName="text-lg font-semibold text-ink"
-      spacing="none"
-      className="shrink-0"
-      actions={
-        <>
-          {isEdit && (
-            <span className="self-center rounded-md border border-brass/40 bg-brass/10 px-3 py-2 text-sm font-medium text-brass">
-              Editing saved quotation
-            </span>
-          )}
-          <button
-            onClick={handleClose}
-            className={compactIconBtn}
-            aria-label={isEdit ? 'Back to new quotation' : 'Close and go to dashboard'}
-            title={isEdit ? 'Back to new quotation' : 'Close and go to dashboard'}
-          >
-            <X size={16} />
-          </button>
-        </>
-      }
-    />
+      <PageHeader
+        title={isEdit ? 'Edit Quotation' : 'New Quotation'}
+        description={isEdit ? `Record ${editIndex + 1} of ${savedList.length}` : undefined}
+        titleClassName="text-lg font-semibold text-ink"
+        spacing="none"
+        className="shrink-0"
+        actions={
+          <>
+            {isEdit && (
+              <span className="self-center rounded-md border border-brass/40 bg-brass/10 px-3 py-2 text-sm font-medium text-brass">
+                Editing saved quotation
+              </span>
+            )}
+            <button
+              onClick={handleClose}
+              className={compactIconBtn}
+              aria-label={isEdit ? 'Back to new quotation' : 'Close and go to dashboard'}
+              title={isEdit ? 'Back to new quotation' : 'Close and go to dashboard'}
+            >
+              <X size={16} />
+            </button>
+          </>
+        }
+      />
 
       {/* ================= CUSTOMER + SHIPMENT (two side-by-side cards) ================= */}
       <div className="grid shrink-0 gap-2 grid-cols-1 lg:grid-cols-[280px_1fr]">
@@ -658,26 +897,42 @@ export default function QuotationForm() {
               </select>
             </div>
             <div>
-              <label className={shipmentLabelCls}>Dangerous goods</label>
+              <label className={shipmentLabelCls}>Goods Type</label>
               <select
-                value={header.danger_goods}
-                onChange={(e) => handleHeaderChange('danger_goods', e.target.value)}
+                value={header.goods_type}
+                onChange={(e) => handleHeaderChange('goods_type', e.target.value)}
                 className={fieldCls}
               >
-                <option value="NO">No</option>
-                <option value="YES">Yes</option>
+                <option value="">Select goods type</option>
+                <option value="DANGEROUS">Dangerous</option>
+                <option value="FAK">FAK</option>
+                <option value="IMCO_CARGO">IMCO Cargo</option>
               </select>
             </div>
-            <div className="mt-[18px]">
-              <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-2 hover:border-slate-400">
-                <input
-                  type="checkbox"
-                  checked={includeTax}
-                  onChange={(e) => setIncludeTax(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 accent-tide"
-                />
-                <span className="text-sm font-semibold text-slate-700">Calculate VAT</span>
-              </label>
+
+            {/* Status (edit only, read-only) + Calculate VAT share the last cell */}
+            <div className={isEdit ? 'grid grid-cols-2 gap-2' : ''}>
+              {isEdit && (
+                <div>
+                  <label className={shipmentLabelCls}>Status</label>
+                  <div className={statusBadgeCls(header.status)} title="Status (read only)">
+                    {header.status || 'PENDING'}
+                  </div>
+                </div>
+              )}
+              <div>
+                {/* invisible label keeps the checkbox aligned with the inputs next to it */}
+                <span className={`${shipmentLabelCls} invisible`}>VAT</span>
+                <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-2 hover:border-slate-400">
+                  <input
+                    type="checkbox"
+                    checked={includeTax}
+                    onChange={(e) => setIncludeTax(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 accent-tide"
+                  />
+                  <span className="whitespace-nowrap text-xs font-semibold text-slate-700">Calculate VAT</span>
+                </label>
+              </div>
             </div>
           </div>
         </section>
@@ -870,6 +1125,16 @@ export default function QuotationForm() {
         <div className="flex flex-wrap items-center justify-end gap-2">
           {isEdit && (
             <button
+              onClick={handleRemove}
+              disabled={busy}
+              className={`${DANGER_BUTTON_CLASS} !h-8 !px-3 !py-1.5 !text-xs`}
+            >
+              <Trash2 size={15} /> Delete
+            </button>
+          )}
+
+          {isEdit && (
+            <button
               onClick={handlePrintQuotation}
               disabled={busy || !savedList[editIndex]}
               className={compactToolBtn}
@@ -892,6 +1157,17 @@ export default function QuotationForm() {
 
           {isEdit && (
             <button
+              onClick={handleShareQuotation}
+              disabled={busy || !savedList[editIndex]}
+              className={compactToolBtn}
+              title="Share quotation via WhatsApp"
+            >
+              <MessageCircle size={15} /> Share
+            </button>
+          )}
+
+          {isEdit && (
+            <button
               onClick={() => goTo(editIndex - 1)}
               disabled={busy || editIndex <= 0}
               title="Previous (older) quotation"
@@ -900,18 +1176,20 @@ export default function QuotationForm() {
               <ChevronLeft size={18} />
             </button>
           )}
+
           <button
             onClick={isEdit ? exitEdit : enterEdit}
             disabled={busy}
             title={isEdit ? 'Back to new quotation' : 'Open saved quotations'}
             className={
               isEdit
-                ? `${compactToolBtn} border-tide bg-red-50 text-tide hover:bg-red-100`
+                ? `${compactToolBtn} border-tide text-tide hover:bg-red-50`
                 : compactToolBtn
             }
           >
             <Pencil size={15} /> Edit
           </button>
+
           {isEdit && (
             <button
               onClick={() => goTo(editIndex + 1)}
@@ -920,16 +1198,6 @@ export default function QuotationForm() {
               className={iconBtn}
             >
               <ChevronRight size={18} />
-            </button>
-          )}
-
-          {isEdit && (
-            <button
-              onClick={handleRemove}
-              disabled={busy}
-              className={`${DANGER_BUTTON_CLASS} !h-8 !px-3 !py-1.5 !text-xs`}
-            >
-              <Trash2 size={15} /> Delete
             </button>
           )}
 
@@ -944,7 +1212,15 @@ export default function QuotationForm() {
         </div>
       </div>
 
-      {printHtml && <PrintModal htmlContent={printHtml} onClose={() => setPrintHtml(null)} />}
+      {printHtml && <PrintModal htmlContent={printHtml} quotation={savedList[editIndex]} onClose={() => setPrintHtml(null)} />}
+      {showShareModal && (
+        <ShareViaWhatsAppModal
+          quotation={savedList[editIndex]}
+          customerPhone={selectedCustomer?.phone || ''}
+          onClose={() => setShowShareModal(false)}
+          showToast={showToast}
+        />
+      )}
     </div>
   );
 }

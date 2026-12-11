@@ -5,18 +5,39 @@ const columns = [
   { key: "code", label: "Code", sortable: true },
   { key: "name", label: "Customer Name", sortable: true },
   { key: "phone", label: "Phone" },
+  { key: "email", label: "Email" },
   { key: "country", label: "Country" },
+  { key: "vat_no", label: "VAT No" },
+  { key: "contact_person_name", label: "Contact Person" },
 ];
 
 const fields = [
   { name: "code", label: "Code", required: true, maxLength: 20, type: "text", placeholder: "CUST001" },
-  { name: "name", label: "Customer Name", required: true, type: "text", placeholder: "Company Name", upper: true },
-  { name: "phone", label: "Phone", type: "tel", maxLength: 30, placeholder: "+1234567890" },
-  { name: "address", label: "Address", type: "text", placeholder: "Street Address", upper: true },
-  { name: "country", label: "Country", type: "text", placeholder: "Country Name", upper: true },
+  { name: "name", label: "Company Name", required: true, type: "text", placeholder: "Company Name", upper: true },
+  { name: "phone", label: "Phone 1", type: "tel", maxLength: 30, placeholder: "+1234567890" },
+  { name: "phone_2", label: "Phone 2", type: "tel", maxLength: 30, placeholder: "+1234567890" },
+  { name: "email", label: "Email ID", type: "email", maxLength: 255, placeholder: "email@company.com", wide: true },
+  { name: "address", label: "Address 1", type: "text", maxLength: 255, placeholder: "Street Address", upper: true },
+  { name: "address_2", label: "Address 2", type: "text", maxLength: 255, placeholder: "Street Address", upper: true },
+  { name: "address_3", label: "Address 3", type: "text", maxLength: 255, placeholder: "Street Address", upper: true },
+  { name: "country", label: "Country", type: "text", maxLength: 100, placeholder: "Country Name", upper: true },
+  { name: "vat_no", label: "VAT No", type: "text", maxLength: 50, placeholder: "VAT Number" },
+  { name: "contact_person_name", label: "Contact Persons Name", type: "text", maxLength: 150, placeholder: "Contact Person Name", upper: true, wide: true },
 ];
 
-const defaults = { code: "", name: "", phone: "", address: "", country: "" };
+const defaults = { 
+  code: "", 
+  name: "", 
+  phone: "", 
+  phone_2: "",
+  email: "", 
+  address: "", 
+  address_2: "",
+  address_3: "",
+  country: "",
+  vat_no: "",
+  contact_person_name: "",
+};
 
 export default function CustomerMaster() {
   return (

@@ -213,7 +213,9 @@ export default function Table({
                       )}
                       {columns.map(col => (
                         <td key={col.key} className={`${cellPadding} ${rowHeight} text-slate-700`}>
-                          {renderCell 
+                          {col.render
+                            ? col.render(row[col.key], row)
+                            : renderCell 
                             ? renderCell(row[col.key], col.key, row)
                             : formatTableValue(row[col.key])
                           }
