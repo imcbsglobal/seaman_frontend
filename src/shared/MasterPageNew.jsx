@@ -11,9 +11,9 @@ import {
   Input,
   Dropdown,
   ConfirmDialog,
-  NotificationContainer,
 } from '../components';
-import { useNotification } from '../hooks/useNotification';
+import { useAuth } from '../features/auth/AuthContext';
+import { useToast } from '../context/useToast.js';
 import { BUTTON_VARIANTS } from '../utils/constants';
 import { apiFetch } from './api';
 import PageHeader from './PageHeader';
@@ -147,6 +147,8 @@ function MasterForm({ title, fields, initial, onClose, onSave, loading }) {
 
 /**
  * Refactored Master Page Component
+ * NOTE: The Master dropdown is rendered by MasterPageWithNav (the layout),
+ * so it must NOT be rendered again in this file.
  */
 export default function MasterPageNew({
   title,
@@ -164,10 +166,17 @@ export default function MasterPageNew({
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  const { notifications, removeNotification, success, error: showError } = useNotification();
+  const { showToast } = useToast();
+  const { session } = useAuth();
 
   // Load data
   useEffect(() => {
+    // Only load if user is authenticated
+    if (!session) {
+      setLoading(false);
+      return;
+    }
+
     const loadData = async () => {
       try {
         setLoading(true);
@@ -178,14 +187,14 @@ export default function MasterPageNew({
         setError('');
       } catch (err) {
         setError(err.message);
-        showError('Failed to load data');
+        showToast('Failed to load data', 'error');
       } finally {
         setLoading(false);
       }
     };
 
     loadData();
-  }, [endpoint, showError]);
+  }, [endpoint, showToast, session]);
 
   // Save (create or update)
   const handleSave = async (values) => {
@@ -205,13 +214,14 @@ export default function MasterPageNew({
       const rows = result?.results ? result.results : (Array.isArray(result) ? result : []);
       setData(rows);
       setEditing(null);
-      success(
+      showToast(
         isEdit
           ? `${noun} updated successfully`
-          : `${noun} created successfully`
+          : `${noun} created successfully`,
+        'success'
       );
     } catch (err) {
-      showError(`Failed to save ${noun}`);
+      showToast(`Failed to save ${noun}`, 'error');
       throw err;
     }
   };
@@ -224,9 +234,9 @@ export default function MasterPageNew({
 
       setData(data.filter(item => item.id !== deleteConfirm.id));
       setDeleteConfirm(null);
-      success(`${noun} deleted successfully`);
+      showToast(`${noun} deleted successfully`, 'success');
     } catch (err) {
-      showError(`Failed to delete ${noun}: ${err.message}`);
+      showToast(`Failed to delete ${noun}: ${err.message}`, 'error');
     } finally {
       setDeleting(false);
     }
@@ -331,13 +341,6 @@ export default function MasterPageNew({
           onCancel={() => setDeleteConfirm(null)}
         />
       )}
-
-      {/* Notifications */}
-      <NotificationContainer
-        notifications={notifications}
-        onRemove={removeNotification}
-        position="top-right"
-      />
     </>
   );
 }

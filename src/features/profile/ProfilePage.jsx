@@ -5,10 +5,9 @@ import {
   Card,
   Input,
   Modal,
-  NotificationContainer,
   PageLayout,
 } from "../../components";
-import { useNotification } from "../../hooks/useNotification";
+import { useToast } from "../../context/useToast.js";
 import { BUTTON_VARIANTS, BUTTON_SIZES } from "../../utils/constants";
 import { formatDate } from "../../utils";
 import PasswordInput from "../../shared/PasswordInput";
@@ -53,7 +52,7 @@ function Row({ label, value }) {
   );
 }
 
-function EditCompanyModal({ company, onClose, onSaved, success, error: showError }) {
+function EditCompanyModal({ company, onClose, onSaved, showToast }) {
   const [values, setValues] = useState(() =>
     Object.fromEntries(editFields.map((f) => [f.key, company[f.key] ?? ""]))
   );
@@ -152,10 +151,10 @@ function EditCompanyModal({ company, onClose, onSaved, success, error: showError
       }
       
       const updated = await response.json();
-      success('Company details updated successfully');
+      showToast('Company details updated successfully', 'success');
       onSaved(updated);
     } catch (err) {
-      showError('Failed to save company details');
+      showToast('Failed to save company details', 'error');
       setLocalError(err.message);
       setSaving(false);
     }
@@ -243,7 +242,7 @@ function EditCompanyModal({ company, onClose, onSaved, success, error: showError
   );
 }
 
-function ResetPasswordModal({ onClose, success, error: showError }) {
+function ResetPasswordModal({ onClose, showToast }) {
   const [form, setForm] = useState({ next: "", confirm: "" });
   const [saving, setSaving] = useState(false);
   const [localError, setLocalError] = useState("");
@@ -265,9 +264,9 @@ function ResetPasswordModal({ onClose, success, error: showError }) {
         body: JSON.stringify({ new_password: form.next }),
       });
       setDone(true);
-      success('Password updated successfully');
+      showToast('Password updated successfully', 'success');
     } catch (err) {
-      showError('Failed to update password');
+      showToast('Failed to update password', 'error');
       setLocalError(err.message);
     } finally {
       setSaving(false);
@@ -339,16 +338,16 @@ export default function ProfilePage() {
   const [error, setError] = useState("");
   const [modal, setModal] = useState(null); // "edit" | "password"
 
-  const { notifications, removeNotification, success, error: showError } = useNotification();
+  const { showToast } = useToast();
 
   useEffect(() => {
     apiFetch("/company/")
       .then(setCompany)
       .catch((e) => {
         setError(e.message);
-        showError('Failed to load company details');
+        showToast('Failed to load company details', 'error');
       });
-  }, [showError]);
+  }, [showToast]);
 
   function handleSaved(updated) {
     setCompany(updated);
@@ -465,23 +464,15 @@ export default function ProfilePage() {
           company={company}
           onClose={() => setModal(null)}
           onSaved={handleSaved}
-          success={success}
-          error={showError}
+          showToast={showToast}
         />
       )}
       {modal === "password" && (
         <ResetPasswordModal
           onClose={() => setModal(null)}
-          success={success}
-          error={showError}
+          showToast={showToast}
         />
       )}
-
-      <NotificationContainer
-        notifications={notifications}
-        onRemove={removeNotification}
-        position="top-right"
-      />
     </PageLayout>
   );
 }

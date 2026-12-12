@@ -14,7 +14,7 @@ const columns = [
 const baseFields = [
   { name: "code", label: "Code", required: true, maxLength: 20, type: "text", placeholder: "BILL001" },
   { name: "name", label: "Name", required: true, type: "text", placeholder: "Service Name", upper: true },
-  { name: "print_description", label: "Print Description", type: "text", placeholder: "Description for print" },
+  { name: "print_description", label: "Print Description", type: "text", placeholder: "Description for print", wide: true },
   { name: "tax_id", label: "Tax", type: "dropdown", placeholder: "Select Tax", required: false, options: [] },
 ];
 

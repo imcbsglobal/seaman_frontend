@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { LayoutDashboard, Ship, Clipboard, FileText, Settings, Package, DollarSign, TrendingUp, MapPin, Anchor, Plane, Box, Users, BarChart3, Briefcase, Container, Tag, PieChart, Truck, Grid3x3, Database } from "lucide-react";
+import { LayoutDashboard, Ship, Clipboard, FileText, Settings, Package, DollarSign, TrendingUp, MapPin, Anchor, Plane, Box, Users, BarChart3, Briefcase, Container, Tag, PieChart, Truck, Grid3x3, Database, Bot } from "lucide-react";
 import PageHeader from "../shared/PageHeader";
 
 // A real page lives in src/features/<slug>/index.jsx (default export).
@@ -66,14 +66,14 @@ const masterPages_list = [
   { name: "tax", label: "Tax" },
   { name: "billingitem", label: "Billing Item" },
   { name: "vessel", label: "Vessel" },
-  { name: "location", label: "Location" },
-  { name: "unit", label: "Unit" },
   { name: "port", label: "Port" },
-  { name: "airport", label: "Airport" },
-  { name: "flight", label: "Flight" },
+  { name: "line", label: "Line" },
   { name: "cargosize", label: "Cargo Size" },
   { name: "cargotype", label: "Cargo Type" },
-  { name: "line", label: "Line" },
+  { name: "location", label: "Location" },
+  { name: "unit", label: "Unit" },
+  { name: "airport", label: "Airport" },
+  { name: "flight", label: "Flight" },
 ];
 
 // Router

@@ -4,8 +4,8 @@ import PageHeader from "../../shared/PageHeader";
 import Modal from "../../shared/Modal";
 import PasswordInput from "../../shared/PasswordInput";
 import { apiFetch } from "../../shared/api";
-import { Button, NotificationContainer, Table } from "../../components";
-import { useNotification } from "../../hooks/useNotification";
+import { Button, Table } from "../../components";
+import { useToast } from "../../context/useToast.js";
 import { FIELD_CONTROL_CLASS, PAGE_WIDTH_CLASS } from "../../utils/uiStyles";
 
 const fieldClass = `${FIELD_CONTROL_CLASS} mt-1.5`;
@@ -19,7 +19,7 @@ const detailRows = [
   ["Days left", "remainingDays"],
 ];
 
-function AddUserModal({ onClose, onCreated }) {
+function AddUserModal({ onClose, onCreated, showToast }) {
   const [clientId, setClientId] = useState("");
   const [client, setClient] = useState(null);
   const [lookupState, setLookupState] = useState("idle"); // idle | loading | error
@@ -236,13 +236,13 @@ function PasswordCell({ userId }) {
 export default function UsersPage() {
   const [users, setUsers] = useState([]);
   const [adding, setAdding] = useState(false);
-  const { notifications, removeNotification, success, error: showError } = useNotification();
+  const { showToast } = useToast();
 
   useEffect(() => {
     apiFetch("/superadmin/users/")
       .then(setUsers)
-      .catch((e) => showError(e.message));
-  }, [showError]);
+      .catch((e) => showToast(e.message, 'error'));
+  }, [showToast]);
 
   async function toggleActive(u) {
     try {
@@ -251,9 +251,9 @@ export default function UsersPage() {
         body: JSON.stringify({ is_active: !u.isActive }),
       });
       setUsers((list) => list.map((x) => (x.id === u.id ? row : x)));
-      success(`User ${row.isActive ? "enabled" : "disabled"}`);
+      showToast(`User ${row.isActive ? "enabled" : "disabled"}`, 'success');
     } catch (err) {
-      showError(err.message);
+      showToast(err.message, 'error');
     }
   }
 
@@ -262,9 +262,9 @@ export default function UsersPage() {
     try {
       await apiFetch(`/superadmin/users/${u.id}/`, { method: "DELETE" });
       setUsers((list) => list.filter((x) => x.id !== u.id));
-      success("User deleted");
+      showToast("User deleted", 'success');
     } catch (err) {
-      showError(err.message);
+      showToast(err.message, 'error');
     }
   }
 
@@ -339,15 +339,11 @@ export default function UsersPage() {
           onCreated={(row) => {
             setUsers((list) => [row, ...list]);
             setAdding(false);
-            success("User created");
+            showToast("User created", 'success');
           }}
+          showToast={showToast}
         />
       )}
-      <NotificationContainer
-        notifications={notifications}
-        onRemove={removeNotification}
-        position="top-right"
-      />
     </div>
   );
 }

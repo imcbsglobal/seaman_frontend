@@ -3,6 +3,12 @@ import { BUTTON_SIZES, BUTTON_VARIANTS } from '../../utils/constants';
 /**
  * Global Button Component
  * Supports multiple variants, sizes, and states
+ * 
+ * Features:
+ * - Automatic disable when loading
+ * - Customizable loading spinner
+ * - Icon support with positioning
+ * - Multiple variants and sizes
  */
 export default function Button({
   children,
@@ -19,7 +25,7 @@ export default function Button({
   ...props
 }) {
   // Base classes
-  const baseClasses = 'inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60';
+  const baseClasses = 'inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed';
 
   // Size classes
   const sizeClasses = {
@@ -30,11 +36,11 @@ export default function Button({
 
   // Variant classes
   const variantClasses = {
-    [BUTTON_VARIANTS.PRIMARY]: 'bg-tide text-white hover:bg-tide-dark focus-visible:outline-tide',
-    [BUTTON_VARIANTS.SECONDARY]: 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 focus-visible:outline-slate-500',
-    [BUTTON_VARIANTS.DANGER]: 'bg-red-600 text-white hover:bg-red-700 focus-visible:outline-red-600',
-    [BUTTON_VARIANTS.SUCCESS]: 'bg-green-600 text-white hover:bg-green-700 focus-visible:outline-green-600',
-    [BUTTON_VARIANTS.GHOST]: 'text-slate-700 hover:bg-slate-100 focus-visible:outline-slate-500',
+    [BUTTON_VARIANTS.PRIMARY]: 'bg-tide text-white hover:bg-tide-dark focus-visible:outline-tide disabled:opacity-50',
+    [BUTTON_VARIANTS.SECONDARY]: 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 focus-visible:outline-slate-500 disabled:opacity-50',
+    [BUTTON_VARIANTS.DANGER]: 'bg-red-600 text-white hover:bg-red-700 focus-visible:outline-red-600 disabled:opacity-50',
+    [BUTTON_VARIANTS.SUCCESS]: 'bg-green-600 text-white hover:bg-green-700 focus-visible:outline-green-600 disabled:opacity-50',
+    [BUTTON_VARIANTS.GHOST]: 'text-slate-700 hover:bg-slate-100 focus-visible:outline-slate-500 disabled:opacity-50',
   };
 
   const finalClasses = `
@@ -55,13 +61,34 @@ export default function Button({
     >
       {loading ? (
         <>
-          <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-          {children}
+          {/* Modern spinner loader */}
+          <svg 
+            className="h-5 w-5 animate-spin" 
+            viewBox="0 0 24 24" 
+            fill="none" 
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <circle 
+              cx="12" 
+              cy="12" 
+              r="10" 
+              stroke="currentColor" 
+              strokeWidth="2" 
+              opacity="0.2"
+            />
+            <path 
+              d="M12 2C6.47715 2 2 6.47715 2 12" 
+              stroke="currentColor" 
+              strokeWidth="2" 
+              strokeLinecap="round"
+            />
+          </svg>
+          <span>{children}</span>
         </>
       ) : (
         <>
           {Icon && iconPosition === 'left' && <Icon size={16} />}
-          {children}
+          <span>{children}</span>
           {Icon && iconPosition === 'right' && <Icon size={16} />}
         </>
       )}

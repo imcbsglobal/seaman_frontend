@@ -8,6 +8,7 @@ export { default as Button } from './common/Button';
 export { default as Input } from './common/Input';
 export { default as Card } from './common/Card';
 export { default as Dropdown } from './common/Dropdown';
+export { default as MasterDropdown } from './common/MasterDropdown';
 export { default as Tabs } from './common/Tabs';
 
 // Data Components

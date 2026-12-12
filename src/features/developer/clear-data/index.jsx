@@ -1,13 +1,12 @@
 import { useState } from "react";
-import { Check, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import PageHeader from "../../../shared/PageHeader";
 import { apiFetch } from "../../../shared/api";
-import { useNotification } from "../../../hooks/useNotification";
+import { useToast } from "../../../context/useToast.js";
 import {
   Button,
   Card,
   ConfirmDialog,
-  NotificationContainer,
 } from "../../../components";
 import { BUTTON_SIZES, BUTTON_VARIANTS } from "../../../utils/constants";
 import { PAGE_WIDTH_CLASS } from "../../../utils/uiStyles";
@@ -23,24 +22,15 @@ const AVAILABLE_TABLES = [
   { id: "billing_items", label: "Billing Items", category: "Masters" },
   { id: "cargo_types", label: "Cargo Types", category: "Masters" },
   { id: "cargo_sizes", label: "Cargo Sizes", category: "Masters" },
-  { id: "currencies", label: "Currencies", category: "Masters" },
-  { id: "taxes", label: "Taxes", category: "Masters" },
   { id: "units", label: "Units", category: "Masters" },
   { id: "locations", label: "Locations", category: "Masters" },
-  { id: "users", label: "Users", category: "Masters" },
 ];
 
 export default function ClearDataPage() {
   const [loading, setLoading] = useState(false);
-  const [confirmStep, setConfirmStep] = useState(0); // 0: none, 1: first confirm, 2: final confirm
+  const [confirmStep, setConfirmStep] = useState(0);
   const [selectedTables, setSelectedTables] = useState([]);
-  const [result, setResult] = useState(null);
-  const {
-    notifications,
-    removeNotification,
-    success,
-    error: showError,
-  } = useNotification();
+  const { showToast } = useToast();
 
   function toggleTable(tableId) {
     setSelectedTables((prev) =>
@@ -59,7 +49,6 @@ export default function ClearDataPage() {
   }
 
   function startClear() {
-    setResult(null);
     setConfirmStep(1);
   }
 
@@ -78,18 +67,14 @@ export default function ClearDataPage() {
 
       if (response.total_deleted !== undefined) {
         const count = selectedTables.length;
-        setResult({
-          message: `Successfully cleared ${count} table(s) with ${response.total_deleted} records deleted`,
-          summary: response.summary,
-        });
-        success(`${response.total_deleted} records deleted from ${count} table(s)`);
+        showToast(`${response.total_deleted} records deleted from ${count} table(s)`, 'success');
         setSelectedTables([]);
       } else {
-        showError("Failed to clear data");
+        showToast('Failed to clear data', 'error');
       }
     } catch (err) {
       console.error("Clear data error:", err);
-      showError(err.message || "Error clearing data");
+      showToast(err.message || "Error clearing data", 'error');
     } finally {
       setLoading(false);
       setConfirmStep(0);
@@ -119,28 +104,7 @@ export default function ClearDataPage() {
         description="Select which tables to truncate"
       />
 
-      {result && (
-        <div className="mt-4 rounded-md border border-green-200 bg-green-50 p-4">
-          <div className="flex gap-3">
-            <Check className="mt-0.5 h-5 w-5 shrink-0 text-green-600" />
-            <div>
-              <p className="text-sm font-semibold text-green-900">{result.message}</p>
-              {result.summary && Object.keys(result.summary).length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-green-800">
-                  {Object.entries(result.summary).map(
-                    ([table, count]) =>
-                      count > 0 && (
-                        <div key={table}>
-                          {table}: {count} records
-                        </div>
-                      )
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+
 
       <Card
         className="mt-4"
@@ -152,6 +116,7 @@ export default function ClearDataPage() {
               size={BUTTON_SIZES.SM}
               variant={BUTTON_VARIANTS.GHOST}
               onClick={selectAll}
+              disabled={loading}
             >
               Select all
             </Button>
@@ -159,7 +124,7 @@ export default function ClearDataPage() {
               size={BUTTON_SIZES.SM}
               variant={BUTTON_VARIANTS.GHOST}
               onClick={deselectAll}
-              disabled={selectedTables.length === 0}
+              disabled={loading || selectedTables.length === 0}
             >
               Deselect all
             </Button>
@@ -167,8 +132,9 @@ export default function ClearDataPage() {
               size={BUTTON_SIZES.SM}
               variant={BUTTON_VARIANTS.DANGER}
               icon={Trash2}
+              loading={loading}
               onClick={startClear}
-              disabled={loading || selectedTables.length === 0}
+              disabled={selectedTables.length === 0}
             >
               {`Clear ${selectedTables.length} table(s)`}
             </Button>
@@ -231,11 +197,6 @@ export default function ClearDataPage() {
         onCancel={handleCancel}
       />
 
-      <NotificationContainer
-        notifications={notifications}
-        onRemove={removeNotification}
-        position="top-right"
-      />
     </div>
   );
 }

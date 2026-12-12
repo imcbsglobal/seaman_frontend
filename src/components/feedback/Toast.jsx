@@ -4,12 +4,18 @@ import { NOTIFICATION_TYPES } from '../../utils/constants';
 
 /**
  * Global Toast Notification Component
+ * 
+ * Duration: How long the toast appears (in milliseconds)
+ * - 3000ms (3 seconds) - Quick messages
+ * - 5000ms (5 seconds) - Default, balanced duration
+ * - 7000ms (7 seconds) - Important messages
+ * - 0 - Toast stays until manually closed
  */
 export default function Toast({
   type = NOTIFICATION_TYPES.INFO,
   title,
   message,
-  duration = 5000,
+  duration = 5000, // Default: 5 seconds
   onClose,
   action,
 }) {

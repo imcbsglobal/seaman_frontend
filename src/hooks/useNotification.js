@@ -3,6 +3,11 @@ import { NOTIFICATION_TYPES } from '../utils/constants';
 
 /**
  * Hook for managing notifications/toasts
+ * 
+ * Global Duration: 5000ms (5 seconds)
+ * - Used across all pages via useNotification hook
+ * - Used via ToastContext for global showToast
+ * - Both now use consistent 5-second timeout
  */
 export function useNotification() {
   const [notifications, setNotifications] = useState([]);
@@ -20,7 +25,7 @@ export function useNotification() {
 
     setNotifications(prev => [...prev, newNotification]);
 
-    // Auto-remove after duration
+    // Auto-remove after duration (default: 5000ms / 5 seconds)
     if (notification.duration !== false) {
       const duration = notification.duration || 5000;
       setTimeout(() => removeNotification(id), duration);

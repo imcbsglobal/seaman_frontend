@@ -4,7 +4,7 @@ import {
   X, Save, Loader2, Printer, MessageCircle,
 } from 'lucide-react';
 import { apiFetch } from '../../../shared/api';
-import { useToast } from '../../../context/useToast';
+import { useToast } from '../../../context/useToast.js';
 import { useCurrencyFormatter } from '../../../hooks/useCurrencyFormatter';
 import DatePicker from '../../../components/forms/DatePicker';
 import PageHeader from '../../../shared/PageHeader';

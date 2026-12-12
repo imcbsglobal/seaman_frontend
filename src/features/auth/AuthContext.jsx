@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback } from "react";
+import { createContext, useContext, useState, useCallback, useEffect } from "react";
 import { loginRequest, superLoginRequest, refreshTokenRequest } from "./authApi";
 
 const AuthContext = createContext(null);
@@ -14,6 +14,7 @@ function readStored() {
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(readStored);
+  const [isInitialized, setIsInitialized] = useState(false);
 
   async function save(result) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(result));
@@ -46,6 +47,31 @@ export function AuthProvider({ children }) {
     }
   }, [session]);
 
+  // On app mount, try to refresh token if session exists (handles overnight expiry)
+  useEffect(() => {
+    const initializeSession = async () => {
+      const storedSession = readStored();
+      if (storedSession?.refresh_token) {
+        try {
+          // Try to refresh the token to ensure it's still valid
+          const result = await refreshTokenRequest(storedSession.refresh_token);
+          await save({
+            ...storedSession,
+            access_token: result.access_token,
+            refresh_token: result.refresh_token,
+          });
+        } catch (error) {
+          // If refresh fails, clear session and force re-login
+          console.error("Failed to refresh token on app load:", error);
+          logout();
+        }
+      }
+      setIsInitialized(true);
+    };
+
+    initializeSession();
+  }, []); // Run only once on mount
+
   const login = async (credentials) => save(await loginRequest(credentials));
   const superLogin = async (credentials) => save(await superLoginRequest(credentials));
 
@@ -75,6 +101,7 @@ export function AuthProvider({ children }) {
         refreshAccessToken,
         accessToken: session?.access_token,
         refreshToken: session?.refresh_token,
+        isInitialized,
       }}
     >
       {children}

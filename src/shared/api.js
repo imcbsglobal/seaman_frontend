@@ -63,9 +63,15 @@ export async function apiFetch(path, options = {}) {
         } else {
           // Refresh failed, user needs to login again
           localStorage.removeItem("seaman_auth");
+          // Redirect to login
           window.location.href = "/login";
-          throw new Error("Session expired. Please login again.");
+          throw new Error("Session expired. Please log in again.");
         }
+      } else {
+        // No refresh token, force logout
+        localStorage.removeItem("seaman_auth");
+        window.location.href = "/login";
+        throw new Error("Session expired. Please log in again.");
       }
     } catch (error) {
       console.error("Token refresh error:", error);

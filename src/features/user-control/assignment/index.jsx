@@ -2,8 +2,8 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { ChevronDown, Search, Check, Mail, Phone } from "lucide-react";
 import PageHeader from "../../../shared/PageHeader";
 import { apiFetch } from "../../../shared/api";
-import { useNotification } from "../../../hooks/useNotification";
-import { Button, NotificationContainer } from "../../../components";
+import { useToast } from "../../../context/useToast.js";
+import { Button } from "../../../components";
 import { BUTTON_SIZES } from "../../../utils/constants";
 import { PAGE_WIDTH_CLASS } from "../../../utils/uiStyles";
 
@@ -219,10 +219,7 @@ export default function UserControlAssignmentPage() {
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [loadingPerms, setLoadingPerms] = useState(false);
   const [saving, setSaving] = useState(false);
-  const { notifications, removeNotification, success, error: showError } = useNotification();
-
-  const notify = useRef({ success, showError });
-  notify.current = { success, showError };
+  const { showToast } = useToast();
 
   const dirty = useMemo(
     () => JSON.stringify(permissions) !== JSON.stringify(original),
@@ -234,12 +231,12 @@ export default function UserControlAssignmentPage() {
       try {
         setUsers(await apiFetch("/user-control/users/"));
       } catch {
-        notify.current.showError("Failed to load users");
+        showToast("Failed to load users", "error");
       } finally {
         setLoadingUsers(false);
       }
     })();
-  }, []);
+  }, [showToast]);
 
   useEffect(() => {
     if (!selectedUser) return;
@@ -252,7 +249,7 @@ export default function UserControlAssignmentPage() {
         setPermissions(data);
         setOriginal(data);
       } catch {
-        if (!cancelled) notify.current.showError("Failed to load permissions");
+        if (!cancelled) showToast("Failed to load permissions", "error");
       } finally {
         if (!cancelled) setLoadingPerms(false);
       }
@@ -260,7 +257,7 @@ export default function UserControlAssignmentPage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedUser]);
+  }, [selectedUser, showToast]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -327,9 +324,9 @@ export default function UserControlAssignmentPage() {
         body: JSON.stringify({ permissions: body }),
       });
       setOriginal(permissions);
-      notify.current.success(`Permissions saved for ${selectedUser.name || selectedUser.username}`);
+      showToast(`Permissions saved for ${selectedUser.name || selectedUser.username}`, "success");
     } catch {
-      notify.current.showError("Couldn't save permissions. Try again.");
+      showToast("Couldn't save permissions. Try again.", "error");
     } finally {
       setSaving(false);
     }
@@ -454,11 +451,6 @@ export default function UserControlAssignmentPage() {
         </div>
       )}
 
-      <NotificationContainer
-        notifications={notifications}
-        onRemove={removeNotification}
-        position="top-right"
-      />
     </div>
   );
 }

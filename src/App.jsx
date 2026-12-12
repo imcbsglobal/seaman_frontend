@@ -12,9 +12,14 @@ import { routes_extended } from "./features/registry";
 import ProfilePage from "./features/profile/ProfilePage";
 
 function AppRoutes() {
-  const { session } = useAuth();
+  const { session, isInitialized } = useAuth();
   const isSuper = session?.user?.role === "superadmin";
   const home = isSuper ? "/suser" : "/";
+
+  // Show loading state while initializing session
+  if (!isInitialized) {
+    return <div className="p-10 text-center text-sm text-slate-500">Loading…</div>;
+  }
 
   return (
     <Suspense fallback={<p className="p-10 text-sm text-slate-500">Loading…</p>}>
@@ -32,7 +37,13 @@ function AppRoutes() {
         <Route
           path="/"
           element={
-            !session ? <Navigate to="/login" replace /> : isSuper ? <Navigate to="/suser" replace /> : <DashboardLayout />
+            !session ? (
+              <Navigate to="/login" replace />
+            ) : isSuper ? (
+              <Navigate to="/suser" replace />
+            ) : (
+              <DashboardLayout />
+            )
           }
         >
           <Route index element={<HomePage />} />
@@ -41,7 +52,7 @@ function AppRoutes() {
             <Route key={path} path={path} element={<Page />} />
           ))}
         </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to={session ? "/" : "/login"} replace />} />
       </Routes>
     </Suspense>
   );

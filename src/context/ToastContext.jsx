@@ -7,7 +7,8 @@ export function ToastProvider({ children }) {
 
   const showToast = (message, type = 'info') => {
     const id = Date.now() + Math.random();
-    setNotifications((current) => [...current, { id, message, type, duration: 4000 }]);
+    // Global toast duration: 5 seconds for all pages
+    setNotifications((current) => [...current, { id, message, type, duration: 5000 }]);
   };
 
   return (
