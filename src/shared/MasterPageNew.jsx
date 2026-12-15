@@ -25,6 +25,13 @@ function MasterForm({ title, fields, initial, onClose, onSave, loading }) {
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState({});
 
+  // Update values when initial prop changes
+  useEffect(() => {
+    setValues(initial);
+    // Clear any validation errors when initial values change
+    setErrors({});
+  }, [initial]);
+
   const handleChange = (fieldName, value) => {
     const field = fields.find(item => item.name === fieldName);
     const normalizedValue = field?.upper && typeof value === 'string'
@@ -40,6 +47,8 @@ function MasterForm({ title, fields, initial, onClose, onSave, loading }) {
   const validate = () => {
     const newErrors = {};
     fields.forEach(field => {
+      // Skip validation for readOnly fields (auto-generated codes)
+      if (field.readOnly) return;
       if (field.required && !values[field.name]) {
         newErrors[field.name] = `${field.label} is required`;
       }
@@ -119,6 +128,8 @@ function MasterForm({ title, fields, initial, onClose, onSave, loading }) {
                   placeholder={field.placeholder}
                   className={field.upper ? 'uppercase' : ''}
                   showPasswordToggle={field.showPasswordToggle}
+                  disabled={field.readOnly}
+                  title={field.readOnly ? `${field.label} is auto-generated` : ''}
                 />
               </div>
             );
@@ -165,6 +176,7 @@ export default function MasterPageNew({
   const [editing, setEditing] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [nextCode, setNextCode] = useState(null);
 
   const { showToast } = useToast();
   const { session } = useAuth();
@@ -195,6 +207,26 @@ export default function MasterPageNew({
 
     loadData();
   }, [endpoint, showToast, session]);
+
+  // Fetch next code for customer or user
+  const fetchNextCode = async () => {
+    try {
+      // Check if this is a customer or user endpoint
+      if (endpoint.includes('customers')) {
+        const result = await apiFetch(`${endpoint}next_code/`);
+        console.log('✓ Fetched next customer code:', result?.code);
+        return result?.code || null;
+      } else if (endpoint.includes('users')) {
+        const result = await apiFetch(`${endpoint}next_code/`);
+        console.log('✓ Fetched next user code:', result?.code);
+        return result?.code || null;
+      }
+      return null;
+    } catch (err) {
+      console.error('✗ Failed to fetch next code:', err);
+      return null;
+    }
+  };
 
   // Save (create or update)
   const handleSave = async (values) => {
@@ -249,7 +281,17 @@ export default function MasterPageNew({
           title={title}
           description={description}
           actions={
-            <Button icon={Plus} onClick={() => setEditing({})}>
+            <Button icon={Plus} onClick={async () => {
+              // Fetch next code for customer or user
+              console.log('🔄 Add button clicked, fetching next code...');
+              const code = await fetchNextCode();
+              console.log('📝 Initial values:', { code, defaults });
+              const initialValues = code 
+                ? { ...defaults, code }
+                : defaults;
+              console.log('✓ Setting editing state with:', initialValues);
+              setEditing(initialValues);
+            }}>
               Add {noun}
             </Button>
           }
@@ -320,7 +362,7 @@ export default function MasterPageNew({
         <MasterForm
           title={editing.id ? `Edit ${noun}` : `Add ${noun}`}
           fields={fields}
-          initial={editing.id ? editing : defaults}
+          initial={editing}
           onClose={() => setEditing(null)}
           onSave={handleSave}
           loading={loading}

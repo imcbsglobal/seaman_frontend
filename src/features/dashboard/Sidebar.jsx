@@ -3,12 +3,45 @@ import { NavLink, useLocation } from "react-router-dom";
 import { company } from "../../shared/company";
 import { menu } from "../registry";
 import { useAuth } from "../auth/AuthContext";
+import { apiFetch } from "../../shared/api";
 import { Building2, ChevronDown, LogOut, Wrench, Users } from "lucide-react";
 import { fmtDate } from "../../shared/format";
 
 export default function Sidebar({ open, onNavigate }) {
   const { pathname } = useLocation();
   const { user, company: profile, logout } = useAuth();
+  
+  // Check if user is admin (role === 'admin' or no clientId means superadmin/company admin)
+  const isAdmin = !user?.clientId || user?.role === 'admin';
+  
+  // Get permissions from session
+  const [userPermissions, setUserPermissions] = useState({});
+  
+  // Load user permissions when component mounts
+  useEffect(() => {
+    const loadPermissions = async () => {
+      try {
+        if (user?.username && user?.clientId) {
+          const result = await apiFetch(`/user-control/permissions/${user.username}/`);
+          const perms = {};
+          if (Array.isArray(result)) {
+            result.forEach(({ menu, allowed }) => {
+              perms[menu] = allowed;
+            });
+          } else if (result?.permissions) {
+            Object.keys(result.permissions).forEach(key => {
+              perms[key] = result.permissions[key];
+            });
+          }
+          setUserPermissions(perms);
+        }
+      } catch (err) {
+        console.warn('Failed to load user permissions:', err);
+      }
+    };
+    
+    loadPermissions();
+  }, [user?.username, user?.clientId]);
 
   // Open the group that matches the current route, default to null (collapsed)
   const [expanded, setExpanded] = useState(() => {
@@ -73,42 +106,56 @@ export default function Sidebar({ open, onNavigate }) {
               <p className="truncate text-sm font-medium text-ink">{user?.username}</p>
               <p className="truncate text-xs text-slate-500">Client ID {user?.clientId}</p>
             </div>
-            <NavLink
-              to="/profile"
-              role="menuitem"
-              onClick={() => {
-                setAccountOpen(false);
-                onNavigate?.();
-              }}
-              className="flex w-full items-center gap-2 rounded border-t border-slate-100 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
-            >
-              <Building2 size={16} />
-              Company profile
-            </NavLink>
-            <NavLink
-              to="/user-control/assignment"
-              role="menuitem"
-              onClick={() => {
-                setAccountOpen(false);
-                onNavigate?.();
-              }}
-              className="flex w-full items-center gap-2 rounded border-t border-slate-100 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
-            >
-              <Users size={16} />
-              User Control
-            </NavLink>
-            <NavLink
-              to="/developer/clear-data"
-              role="menuitem"
-              onClick={() => {
-                setAccountOpen(false);
-                onNavigate?.();
-              }}
-              className="flex w-full items-center gap-2 rounded border-t border-slate-100 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
-            >
-              <Wrench size={16} />
-              Developer Option
-            </NavLink>
+            
+            {/* Company profile - show for admins only */}
+            {isAdmin && (
+              <NavLink
+                to="/profile"
+                role="menuitem"
+                onClick={() => {
+                  setAccountOpen(false);
+                  onNavigate?.();
+                }}
+                className="flex w-full items-center gap-2 rounded border-t border-slate-100 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
+              >
+                <Building2 size={16} />
+                Company profile
+              </NavLink>
+            )}
+            
+            {/* User Control - show for admins or if user has permission */}
+            {(isAdmin || userPermissions.usercontrol) && (
+              <NavLink
+                to="/user-control/assignment"
+                role="menuitem"
+                onClick={() => {
+                  setAccountOpen(false);
+                  onNavigate?.();
+                }}
+                className="flex w-full items-center gap-2 rounded border-t border-slate-100 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
+              >
+                <Users size={16} />
+                User Control
+              </NavLink>
+            )}
+            
+            {/* Developer Option - show for admins or if user has permission */}
+            {(isAdmin || userPermissions.developer) && (
+              <NavLink
+                to="/developer/clear-data"
+                role="menuitem"
+                onClick={() => {
+                  setAccountOpen(false);
+                  onNavigate?.();
+                }}
+                className="flex w-full items-center gap-2 rounded border-t border-slate-100 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
+              >
+                <Wrench size={16} />
+                Developer Option
+              </NavLink>
+            )}
+            
+            {/* Sign out - show for all users */}
             <button
               role="menuitem"
               onClick={logout}
@@ -125,12 +172,16 @@ export default function Sidebar({ open, onNavigate }) {
         {menu.map((group) => {
           // Single link, e.g. Dashboard
           if (group.path) {
+            // Check if user has permission for this menu
+            const hasPermission = isAdmin || userPermissions[group.key] === true;
+            if (!hasPermission) return null;
+            
             const Icon = group.icon;
             return (
               <NavLink
                 key={group.key}
                 to={group.path}
-                end
+                end={group.key !== "master"}
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   `mb-1 flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-tide ${
@@ -145,6 +196,16 @@ export default function Sidebar({ open, onNavigate }) {
           }
 
           const isOpen = expanded === group.key;
+          
+          // Filter children to only show those with permission
+          const allowedChildren = group.children.filter((item) => {
+            const hasPermission = isAdmin || userPermissions[item.key] === true;
+            return hasPermission;
+          });
+          
+          // Hide group if no children have permission
+          if (allowedChildren.length === 0) return null;
+          
           return (
             <div key={group.key} className="mb-1">
               <button
@@ -161,10 +222,10 @@ export default function Sidebar({ open, onNavigate }) {
 
               {isOpen && (
                 <ul className="mt-1 ml-4 space-y-0.5 border-l border-slate-200 pl-3">
-                  {group.children.length === 0 && (
+                  {allowedChildren.length === 0 && (
                     <li className="px-3 py-2 text-sm text-slate-500">No items added yet</li>
                   )}
-                  {group.children.map((item) => (
+                  {allowedChildren.map((item) => (
                     <li key={item.path}>
                       <NavLink
                         to={item.path}

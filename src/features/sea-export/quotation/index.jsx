@@ -8,6 +8,7 @@ import { useToast } from '../../../context/useToast.js';
 import { useCurrencyFormatter } from '../../../hooks/useCurrencyFormatter';
 import DatePicker from '../../../components/forms/DatePicker';
 import PageHeader from '../../../shared/PageHeader';
+import SearchableDropdown from '../../../components/common/SearchableDropdown';
 import {
   FIELD_CONTROL_CLASS,
   FIELD_LABEL_CLASS,
@@ -187,7 +188,8 @@ function ShareViaWhatsAppModal({ quotation, customerPhone, onClose, showToast })
       const base = (d.quantity || 0) * (d.rate || 0);
       return sum + base;
     }, 0) || 0;
-    const qVat = quotation?.details?.reduce((sum, d) => sum + parseFloat(d.vat_amount || 0), 0) || 0;
+    // const qVat = quotation?.details?.reduce((sum, d) => sum + parseFloat(d.vat_amount || 0), 0) || 0;
+    const qVat = 0; // VAT calculation disabled
     const itemCount = (quotation?.details || []).length;
 
     // Build detailed line items
@@ -446,18 +448,19 @@ export default function QuotationForm() {
       prev.map((r) => {
         if (r.id !== id) return r;
         const updated = { ...r, [field]: value };
-        if (field === 'billing_item_id') {
-          const item = billingItems.find((bi) => bi.id === value);
-          updated.vat_percentage = item && item.tax_id ? 5 : 0;
-        }
+        // if (field === 'billing_item_id') {
+        //   const item = billingItems.find((bi) => bi.id === value);
+        //   updated.vat_percentage = item && item.tax_id ? 5 : 0;
+        // }
         return updated;
       })
     );
 
-  // amount = qty * rate, VAT on that amount
+  // amount = qty * rate, VAT on that amount - COMMENTED OUT VAT CALCULATION
   const calc = (r) => {
     const base = (r.quantity || 0) * (r.rate || 0);
-    const vatAmount = includeTax ? (base * (r.vat_percentage || 0)) / 100 : 0;
+    // const vatAmount = includeTax ? (base * (r.vat_percentage || 0)) / 100 : 0;
+    const vatAmount = 0; // VAT calculation disabled
     return { base, vatAmount, total: base + vatAmount };
   };
 
@@ -603,7 +606,8 @@ export default function QuotationForm() {
       destination_from: header.destination_from || null,
       destination_to: header.destination_to || null,
       goods_type: header.goods_type,
-      include_tax: includeTax,
+      // include_tax: includeTax, // VAT calculation disabled
+      include_tax: false, // VAT not needed
       details: rows.map((row) => {
         const { vatAmount, total } = calc(row);
         return {
@@ -611,8 +615,10 @@ export default function QuotationForm() {
           cargo_size: row.cargo_size_id || null,
           quantity: row.quantity,
           rate: row.rate,
-          vat_percentage: row.vat_percentage,
-          vat_amount: vatAmount,
+          // vat_percentage: row.vat_percentage, // VAT calculation disabled
+          // vat_amount: vatAmount, // VAT calculation disabled
+          vat_percentage: 0, // Set to 0 as VAT not needed
+          vat_amount: 0, // Set to 0 as VAT not needed
           total: total,
         };
       }),
@@ -776,21 +782,16 @@ export default function QuotationForm() {
         {/* Customer */}
         <section className="rounded-md border border-slate-200 bg-white p-3 shadow-sm">
           <SectionTitle>Customer</SectionTitle>
-          <label className={labelCls}>Select customer*</label>
-          <select
-            value={header.customer_id ? String(header.customer_id) : ''}
-            onChange={(e) =>
-              handleHeaderChange('customer_id', e.target.value ? parseInt(e.target.value) : null)
-            }
-            className={fieldCls}
-          >
-            <option value="">Select a customer</option>
-            {customers.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          <SearchableDropdown
+            label="Select customer*"
+            value={header.customer_id}
+            onChange={(value) => handleHeaderChange('customer_id', value)}
+            options={customers}
+            placeholder="Select a customer"
+            labelKey="name"
+            valueKey="id"
+            required
+          />
 
           <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-md bg-slate-100 px-3 py-2">
             <div className="min-w-0">
@@ -920,8 +921,8 @@ export default function QuotationForm() {
                   </div>
                 </div>
               )}
+              {/* VAT calculation checkbox - COMMENTED OUT
               <div>
-                {/* invisible label keeps the checkbox aligned with the inputs next to it */}
                 <span className={`${shipmentLabelCls} invisible`}>VAT</span>
                 <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-2 hover:border-slate-400">
                   <input
@@ -933,6 +934,7 @@ export default function QuotationForm() {
                   <span className="whitespace-nowrap text-xs font-semibold text-slate-700">Calculate VAT</span>
                 </label>
               </div>
+              */}
             </div>
           </div>
         </section>
@@ -962,14 +964,12 @@ export default function QuotationForm() {
             <colgroup>
               <col style={{ width: '4%' }} />
               <col style={{ width: '12%' }} />
-              <col style={{ width: '25%' }} />
-              <col style={{ width: '7%' }} />
-              <col style={{ width: '8%' }} />
+              <col style={{ width: '28%' }} />
               <col style={{ width: '10%' }} />
-              <col style={{ width: '8%' }} />
-              <col style={{ width: '10%' }} />
-              <col style={{ width: '10%' }} />
-              <col style={{ width: '4%' }} />
+              <col style={{ width: '12%' }} />
+              <col style={{ width: '12%' }} />
+              <col style={{ width: '12%' }} />
+              <col style={{ width: '5%' }} />
             </colgroup>
             <thead className="sticky top-0 z-10 bg-slate-100">
               <tr>
@@ -979,8 +979,10 @@ export default function QuotationForm() {
                 <th className="px-3 py-1.5 text-right text-xs font-semibold text-slate-700">Qty</th>
                 <th className="px-3 py-1.5 text-right text-xs font-semibold text-slate-700">Rate</th>
                 <th className="px-3 py-1.5 text-right text-xs font-semibold text-slate-700">Gross value</th>
+                {/* VAT columns - COMMENTED OUT
                 <th className="px-3 py-1.5 text-right text-xs font-semibold text-slate-700">VAT %</th>
                 <th className="px-3 py-1.5 text-right text-xs font-semibold text-slate-700">VAT amt</th>
+                */}
                 <th className="px-3 py-1.5 text-right text-xs font-semibold text-slate-700">Total</th>
                 <th className="px-3 py-1.5" aria-label="Actions" />
               </tr>
@@ -1008,20 +1010,17 @@ export default function QuotationForm() {
                       </select>
                     </td>
                     <td className="px-2 py-1">
-                      <select
-                        value={row.billing_item_id ? String(row.billing_item_id) : ''}
-                        onChange={(e) =>
-                          updateRow(row.id, 'billing_item_id', e.target.value ? parseInt(e.target.value) : null)
+                      <SearchableDropdown
+                        value={row.billing_item_id}
+                        onChange={(value) =>
+                          updateRow(row.id, 'billing_item_id', value)
                         }
-                        className={cellCls}
-                      >
-                        <option value="">Select item</option>
-                        {billingItems.map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {b.name}
-                          </option>
-                        ))}
-                      </select>
+                        options={billingItems}
+                        placeholder="Select item"
+                        labelKey="name"
+                        valueKey="id"
+                        className="text-xs"
+                      />
                     </td>
                     <td className="px-2 py-1">
                       <input
@@ -1029,7 +1028,8 @@ export default function QuotationForm() {
                         min="0"
                         value={row.quantity}
                         onChange={(e) => updateRow(row.id, 'quantity', parseFloat(e.target.value) || 0)}
-                        className={cellNumCls}
+                        className={`${cellNumCls} [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
+                        style={{ WebkitAppearance: 'textfield' }}
                       />
                     </td>
                     <td className="px-2 py-1">
@@ -1038,22 +1038,28 @@ export default function QuotationForm() {
                         min="0"
                         value={row.rate}
                         onChange={(e) => updateRow(row.id, 'rate', parseFloat(e.target.value) || 0)}
-                        className={cellNumCls}
+                        className={`${cellNumCls} [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
+                        style={{ WebkitAppearance: 'textfield' }}
                       />
                     </td>
                     <td className="px-3 py-1 text-right font-semibold tabular-nums text-slate-900">
                       {formatMoney(calc(row).base)}
                     </td>
+                    {/* VAT % input - COMMENTED OUT
                     <td className="px-2 py-1">
                       <input
                         type="number"
                         min="0"
                         value={row.vat_percentage}
                         onChange={(e) => updateRow(row.id, 'vat_percentage', parseFloat(e.target.value) || 0)}
-                        className={cellNumCls}
+                        className={`${cellNumCls} [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
+                        style={{ WebkitAppearance: 'textfield' }}
                       />
                     </td>
+                    */}
+                    {/* VAT amt display - COMMENTED OUT
                     <td className="px-3 py-1 text-right tabular-nums text-slate-600">{formatMoney(vatAmount)}</td>
+                    */}
                     <td className="px-3 py-1 text-right font-bold tabular-nums text-slate-900">
                       {formatMoney(total)}
                     </td>
@@ -1073,24 +1079,22 @@ export default function QuotationForm() {
           </table>
         </div>
 
-        {/* Totals: net under Rate, tax under VAT amt, and gross under Total */}
+        {/* Totals: net under Rate, gross under Total */}
         <div className="shrink-0 overflow-hidden border-t-2 border-brass bg-slate-100 [scrollbar-gutter:stable]">
           <table className="w-full min-w-[860px] table-fixed text-sm">
             <colgroup>
               <col style={{ width: '4%' }} />
-              <col style={{ width: '25%' }} />
               <col style={{ width: '12%' }} />
-              <col style={{ width: '7%' }} />
-              <col style={{ width: '8%' }} />
+              <col style={{ width: '28%' }} />
               <col style={{ width: '10%' }} />
-              <col style={{ width: '8%' }} />
-              <col style={{ width: '10%' }} />
-              <col style={{ width: '10%' }} />
-              <col style={{ width: '4%' }} />
+              <col style={{ width: '12%' }} />
+              <col style={{ width: '12%' }} />
+              <col style={{ width: '12%' }} />
+              <col style={{ width: '5%' }} />
             </colgroup>
             <tfoot>
               <tr>
-                <td colSpan={3} className="px-3 py-1 text-xs font-semibold text-slate-500">
+                <td colSpan={2} className="px-3 py-1 text-xs font-semibold text-slate-500">
                   Total
                 </td>
                 <td className="px-3 py-1 text-right text-sm font-bold tabular-nums text-slate-900">
@@ -1102,10 +1106,11 @@ export default function QuotationForm() {
                 <td className="px-3 py-1 text-right text-sm font-bold tabular-nums text-slate-900">
                   {formatMoney(totals.net)}
                 </td>
-                <td />
+                {/* VAT total - COMMENTED OUT
                 <td className="px-3 py-1 text-right text-sm font-bold tabular-nums text-slate-900">
                   {formatMoney(totals.vatTotal)}
                 </td>
+                */}
                 <td className="px-3 py-1 text-right text-sm font-bold tabular-nums text-tide">
                   {formatMoney(totals.total)}
                 </td>

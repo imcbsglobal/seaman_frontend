@@ -25,7 +25,7 @@ const groups = [
   {
     key: "master",
     label: "Master",
-    path: "/master/customer",
+    path: "/master",
     icon: Clipboard,
     items: [],
   },
@@ -55,7 +55,12 @@ export const menu = groups.map((g) => ({
   label: g.label,
   path: g.path,
   icon: g.icon,
-  children: g.items ? g.items.map(([slug, label, icon]) => ({ label, path: `/${g.key}/${slug}`, icon })) : [],
+  children: g.items ? g.items.map(([slug, label, icon]) => ({
+    key: `${g.key}.${slug.split("/").pop()}`,
+    label,
+    path: `/${g.key}/${slug}`,
+    icon,
+  })) : [],
 }));
 
 // All master pages for the dropdown
@@ -80,14 +85,18 @@ const masterPages_list = [
 export const routes = groups.flatMap((g) => {
   // Special handling for master group - always generate all master routes
   if (g.key === "master") {
-    return masterPages_list.map(({ name, label }) => {
+    const landing = nestedPages["./masters/all/index.jsx"];
+    return [
+      { path: "master", Page: landing ? lazy(landing) : placeholder("Master Data") },
+      ...masterPages_list.map(({ name, label }) => {
       const load = masterPages[`./masters/${name}.jsx`];
       
       return { 
         path: `master/${name}`, 
         Page: load ? lazy(load) : placeholder(label) 
       };
-    });
+      }),
+    ];
   }
 
   // Skip groups with no items
@@ -96,7 +105,7 @@ export const routes = groups.flatMap((g) => {
   }
   
   // Regular handling for other pages (including nested)
-  return g.items.map(([slug, label, icon]) => {
+  return g.items.map(([slug, label]) => {
     // Try nested pages first (e.g., sea-export/quotation)
     let load = nestedPages[`./${slug}/index.jsx`];
     

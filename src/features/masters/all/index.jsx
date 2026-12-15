@@ -1,16 +1,59 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
 import PageHeader from "../../../shared/PageHeader";
-import { Card, Dropdown } from "../../../components";
+import { Card, MasterDropdown } from "../../../components";
 import { masterPages_list } from "../../registry";
 import { PAGE_WIDTH_CLASS } from "../../../utils/uiStyles";
+import { useAuth } from "../../auth/AuthContext";
+import { apiFetch } from "../../../shared/api";
 
 export default function MasterLanding() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const [permissions, setPermissions] = useState({});
+  const [loading, setLoading] = useState(Boolean(user?.clientId));
 
-  const masterOptions = masterPages_list.map((page) => ({
-    label: page.label,
-    value: page.name,
-  }));
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadPermissions = async () => {
+      try {
+        if (user?.username && user?.clientId) {
+          const result = await apiFetch(`/user-control/permissions/${user.username}/`);
+          const perms = {};
+          if (Array.isArray(result)) {
+            result.forEach(({ menu, allowed }) => {
+              perms[menu] = allowed;
+            });
+          } else if (result?.permissions) {
+            Object.assign(perms, result.permissions);
+          }
+          if (!cancelled) setPermissions(perms);
+        }
+      } catch (error) {
+        console.warn("Failed to load user permissions:", error);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    loadPermissions();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.username, user?.clientId]);
+
+  const isAdmin = !user?.clientId || user?.role === "admin";
+  const availableMasters = isAdmin
+    ? masterPages_list
+    : masterPages_list.filter((page) => permissions[`master.${page.name}`] === true);
+  if (loading) {
+    return <div className="p-4 text-center">Loading...</div>;
+  }
+
+  if (availableMasters.length > 0) {
+    return <Navigate to={`/master/${availableMasters[0].name}`} replace />;
+  }
 
   return (
     <div>
@@ -18,15 +61,10 @@ export default function MasterLanding() {
       <div className="mb-6 border-b border-slate-200 bg-white px-4 py-3">
         <div className="flex items-center gap-3">
           <span className="text-sm font-semibold text-slate-700">Master :</span>
-          <div className="w-56">
-            <Dropdown
-              options={masterOptions}
-              value={null}
-              onChange={(name) => navigate(`/master/${name}`)}
-              placeholder="Select master"
-              searchable
-            />
-          </div>
+          <MasterDropdown
+            value={null}
+            onChange={(name) => navigate(`/master/${name}`)}
+          />
         </div>
       </div>
 
@@ -34,11 +72,15 @@ export default function MasterLanding() {
       <div className={`${PAGE_WIDTH_CLASS} px-4`}>
         <PageHeader
           title="Master Data"
-          description="Select a master from the dropdown above or choose from the list below"
+          description={
+            availableMasters.length
+              ? "Select an available master from the dropdown above or choose from the list below"
+              : "No master menus have been assigned to your account."
+          }
         />
 
         <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {masterPages_list.map((page) => (
+          {availableMasters.map((page) => (
             <Link
               key={page.name}
               to={`/master/${page.name}`}

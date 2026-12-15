@@ -547,7 +547,7 @@ export default function QuotationReport() {
                     <tr key={q.id} className="border-b border-slate-100 transition-colors hover:bg-red-50/60">
                       <td className="px-3 py-2">
                         <span className="font-semibold text-slate-900">
-                          Q{q.id}
+                          {q.quotation_number || `Q${q.id}`}
                         </span>
                       </td>
                       <td className="px-3 py-2 text-slate-700">
@@ -659,7 +659,7 @@ export default function QuotationReport() {
             {/* Modal header */}
             <div className="sticky top-0 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
               <h2 className="text-lg font-bold text-slate-900">
-                Quotation Q{previewQuote.id}
+                Quotation {previewQuote.quotation_number || `Q${previewQuote.id}`}
               </h2>
               <button
                 onClick={() => setShowPreview(false)}
@@ -729,7 +729,9 @@ export default function QuotationReport() {
                         <th className="px-3 py-2 text-left font-semibold text-slate-900">Particulars</th>
                         <th className="px-3 py-2 text-right font-semibold text-slate-900">Qty</th>
                         <th className="px-3 py-2 text-right font-semibold text-slate-900">Rate</th>
+                        {/* VAT % column - COMMENTED OUT
                         <th className="px-3 py-2 text-right font-semibold text-slate-900">VAT %</th>
+                        */}
                         <th className="px-3 py-2 text-right font-semibold text-slate-900">Total</th>
                       </tr>
                     </thead>
@@ -745,9 +747,11 @@ export default function QuotationReport() {
                           <td className="px-3 py-2 text-right text-slate-700">
                             {formatMoney(parseFloat(item.rate))}
                           </td>
+                          {/* VAT % cell - COMMENTED OUT
                           <td className="px-3 py-2 text-right text-slate-700">
                             {parseFloat(item.vat_percentage).toFixed(2)}%
                           </td>
+                          */}
                           <td className="px-3 py-2 text-right font-semibold text-slate-900">
                             {formatMoney(parseFloat(item.total))}
                           </td>
@@ -771,6 +775,7 @@ export default function QuotationReport() {
                     )}
                   </span>
                 </div>
+                {/* Total Tax - COMMENTED OUT
                 <div className="mt-2 flex justify-between text-sm">
                   <span className="text-slate-600">Total Tax</span>
                   <span className="font-semibold text-slate-900">
@@ -779,6 +784,7 @@ export default function QuotationReport() {
                     )}
                   </span>
                 </div>
+                */}
                 <div className="mt-3 border-t border-slate-200 pt-3 flex justify-between text-base">
                   <span className="font-bold text-slate-900">Total Amount</span>
                   <span className="font-bold text-tide text-lg">

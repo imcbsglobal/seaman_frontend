@@ -32,6 +32,8 @@ const MENU_GROUPS = {
     "master.cargotype",
     "master.line",
   ],
+  "User Control": ["usercontrol"],
+  "Developer Option": ["developer"],
 };
 
 /* ───────── Searchable user dropdown ───────── */
@@ -323,7 +325,12 @@ export default function UserControlAssignmentPage() {
         method: "PATCH",
         body: JSON.stringify({ permissions: body }),
       });
-      setOriginal(permissions);
+      
+      // Reload permissions from backend to ensure sync
+      const updated = await apiFetch(`/user-control/permissions/${selectedUser.username}/`);
+      setPermissions(updated);
+      setOriginal(updated);
+      
       showToast(`Permissions saved for ${selectedUser.name || selectedUser.username}`, "success");
     } catch {
       showToast("Couldn't save permissions. Try again.", "error");

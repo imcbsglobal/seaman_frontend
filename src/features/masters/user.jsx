@@ -12,7 +12,7 @@ const columns = [
 ];
 
 const fields = [
-  { name: "code", label: "Code", required: true, maxLength: 20, type: "text", placeholder: "USR001" },
+  { name: "code", label: "Code", required: true, maxLength: 20, type: "text", placeholder: "USR001", readOnly: true },
   { name: "name", label: "Full Name", required: true, maxLength: 150, type: "text", placeholder: "John Doe", upper: true },
   { name: "phone", label: "Phone Number", required: true, maxLength: 30, type: "text", placeholder: "9876543210" },
   { name: "email", label: "Email", required: true, type: "email", placeholder: "john@company.com" },
