@@ -110,8 +110,9 @@ export default function QuotationReport() {
               ...q,
               ...detail,
               details: detail.details || [],
+              _savedRemarks: detail.remarks || '',
             }))
-            .catch(() => ({ ...q, details: [] }))
+            .catch(() => ({ ...q, details: [], _savedRemarks: q.remarks || '' }))
         )
       );
   }, []);
@@ -250,7 +251,9 @@ export default function QuotationReport() {
       // Update the quotation in the state
       setQuotations((prev) =>
         prev.map((q) =>
-          q.id === quotationId ? { ...q, status: newStatus, ...response } : q
+          q.id === quotationId
+            ? { ...q, ...response, remarks: newRemarks, _savedRemarks: newRemarks }
+            : q
         )
       );
       
@@ -606,9 +609,12 @@ export default function QuotationReport() {
                             );
                           }}
                           onBlur={(e) => {
-                            if (e.target.value !== (q.remarks || '')) {
+                            if (e.target.value !== (q._savedRemarks ?? '')) {
                               handleRemarksChange(q.id, e.target.value);
                             }
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') e.target.blur();
                           }}
                           placeholder="Enter remarks..."
                           disabled={updating === q.id}
