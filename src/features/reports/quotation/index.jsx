@@ -37,6 +37,15 @@ const getDateKey = (value) => {
   return Number.isNaN(parsedDate.getTime()) ? '' : parsedDate.toISOString().slice(0, 10);
 };
 
+const fmtDateTime = (v) => {
+  if (!v) return '-';
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return '-';
+  const date = `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return `${date} ${time}`;
+};
+
 const getStatusColor = (status) => {
   switch(status) {
     case 'PENDING': return 'bg-yellow-100 text-yellow-700 border border-yellow-300';
@@ -713,6 +722,18 @@ export default function QuotationReport() {
                   <p className="text-xs font-semibold text-slate-500 uppercase">Items</p>
                   <p className="mt-0.5 text-sm font-medium text-slate-900">
                     {(previewQuote.details || []).length}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-slate-500 uppercase">Created By</p>
+                  <p className="mt-0.5 text-sm font-medium text-slate-900">
+                    {previewQuote.created_by || '-'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-slate-500 uppercase">Created At</p>
+                  <p className="mt-0.5 text-sm font-medium text-slate-900">
+                    {fmtDateTime(previewQuote.created_at)}
                   </p>
                 </div>
               </div>
