@@ -6,7 +6,7 @@ import {
 import { apiFetch } from '../../../shared/api';
 import { useCurrencyFormatter } from '../../../hooks/useCurrencyFormatter';
 import { useToast } from '../../../context/useToast';
-import { DatePicker, Pagination } from '../../../components';
+import { DatePicker, Pagination, Table } from '../../../components';
 import PageHeader from '../../../shared/PageHeader';
 import {
   FIELD_CONTROL_CLASS,
@@ -57,12 +57,13 @@ const getStatusColor = (status) => {
 
 function SortHeader({ label, field, sortField, sortDir, onSort }) {
   const isActive = sortField === field;
+  const displayLabel = label.charAt(0).toUpperCase() + label.slice(1).toLowerCase();
   return (
     <button
       onClick={() => onSort(field)}
       className="flex items-center gap-1.5 font-semibold hover:text-slate-900"
     >
-      {label}
+      {displayLabel}
       {isActive ? (
         sortDir === 'asc' ? (
           <ChevronUp size={14} className="text-tide" />
@@ -486,186 +487,80 @@ export default function QuotationReport() {
       </div>
 
       {/* Table */}
-      <div className="overflow-x-auto rounded-md border border-slate-200 bg-white shadow-sm">
-        {filteredData.length === 0 ? (
-          <div className="flex h-48 flex-col items-center justify-center gap-2 text-slate-500">
-            <FileText size={32} className="text-slate-300" />
-            <p className="text-sm font-medium">No quotations found</p>
-            <p className="text-xs">Try adjusting your filters or create a new quotation</p>
-          </div>
-        ) : (
-          <>
-            <table className="w-full min-w-[900px] text-sm">
-              <thead className="border-b border-slate-200 bg-slate-100">
-                <tr>
-                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-700">
-                    <SortHeader
-                      label="Quotation No"
-                      field="id"
-                      sortField={sortField}
-                      sortDir={sortDir}
-                      onSort={handleSort}
-                    />
-                  </th>
-                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-700">
-                    <SortHeader
-                      label="Date"
-                      field="date"
-                      sortField={sortField}
-                      sortDir={sortDir}
-                      onSort={handleSort}
-                    />
-                  </th>
-                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-700">
-                    <SortHeader
-                      label="Customer"
-                      field="customer"
-                      sortField={sortField}
-                      sortDir={sortDir}
-                      onSort={handleSort}
-                    />
-                  </th>
-                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-700">
-                    <SortHeader
-                      label="Line"
-                      field="line"
-                      sortField={sortField}
-                      sortDir={sortDir}
-                      onSort={handleSort}
-                    />
-                  </th>
-                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-700">Route</th>
-                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-700">Rate Type</th>
-                  <th className="px-3 py-2 text-right text-xs font-semibold uppercase tracking-wide text-slate-700">
-                    <SortHeader
-                      label="Total"
-                      field="total"
-                      sortField={sortField}
-                      sortDir={sortDir}
-                      onSort={handleSort}
-                    />
-                  </th>
-                  <th className="px-3 py-2 text-center text-xs font-semibold uppercase tracking-wide text-slate-700">Items</th>
-                  <th className="px-3 py-2 text-center text-xs font-semibold uppercase tracking-wide text-slate-700">Status</th>
-                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-700">Remarks</th>
-                  <th className="px-3 py-2 text-center text-xs font-semibold uppercase tracking-wide text-slate-700">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {paginatedData.map((q) => {
-                  const qTotal = (q.details || []).reduce((sum, d) => sum + parseFloat(d.total || 0), 0);
-                  const qItemsCount = (q.details || []).length;
-                  return (
-                    <tr key={q.id} className="border-b border-slate-100 transition-colors hover:bg-red-50/60">
-                      <td className="px-3 py-2">
-                        <span className="font-semibold text-slate-900">
-                          {q.quotation_number || `Q${q.id}`}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 text-slate-700">
-                        {new Date(q.date).toLocaleDateString()}
-                      </td>
-                      <td className="px-3 py-2 text-slate-700">
-                        {getRelationName(q, 'customer_detail', 'customer') || '-'}
-                      </td>
-                      <td className="px-3 py-2 text-slate-700">
-                        {getRelationName(q, 'line_detail', 'line') || '-'}
-                      </td>
-                      <td className="px-3 py-2 text-slate-700">
-                        {`${q.destination_from_detail?.name || q.destination_from?.name || '-'} → ${q.destination_to_detail?.name || q.destination_to?.name || '-'}`}
-                      </td>
-                      <td className="px-3 py-2">
-                        <span className="inline-flex rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
-                          {q.rate_type}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 text-right font-semibold text-slate-900 tabular-nums">
-                        {formatMoney(qTotal)}
-                      </td>
-                      <td className="px-3 py-2 text-center text-sm text-slate-600">
-                        {qItemsCount}
-                      </td>
-                      <td className="px-3 py-2 text-center">
-                        <select
-                          value={q.status || 'PENDING'}
-                          onChange={(e) => handleStatusChange(q.id, e.target.value)}
-                          disabled={updating === q.id}
-                          className={`rounded border px-2 py-1 text-xs font-semibold cursor-pointer ${
-                            updating === q.id ? 'opacity-50 cursor-not-allowed' : ''
-                          } ${
-                            (q.status || 'PENDING') === 'PENDING'
-                              ? 'bg-yellow-100 text-yellow-700 border-yellow-300'
-                              : (q.status || 'PENDING') === 'CLOSED'
-                              ? 'bg-green-100 text-green-700 border-green-300'
-                              : 'bg-red-100 text-red-700 border-red-300'
-                          }`}
-                        >
-                          <option value="PENDING">PENDING</option>
-                          <option value="CLOSED">CLOSED</option>
-                          <option value="REJECTED">REJECTED</option>
-                        </select>
-                      </td>
-                      <td className="px-3 py-2 text-slate-700">
-                        <input
-                          type="text"
-                          value={q.remarks || ''}
-                          onChange={(e) => {
-                            const updatedRemarks = e.target.value;
-                            setQuotations((prev) =>
-                              prev.map((qu) =>
-                                qu.id === q.id ? { ...qu, remarks: updatedRemarks } : qu
-                              )
-                            );
-                          }}
-                          onBlur={(e) => {
-                            if (e.target.value !== (q._savedRemarks ?? '')) {
-                              handleRemarksChange(q.id, e.target.value);
-                            }
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') e.target.blur();
-                          }}
-                          placeholder="Enter remarks..."
-                          disabled={updating === q.id}
-                          className={`w-full max-w-xs rounded border border-slate-300 px-2 py-1 text-xs focus:border-tide focus:outline-none focus:ring-2 focus:ring-tide/25 ${
-                            updating === q.id ? 'opacity-50 cursor-not-allowed' : ''
-                          }`}
-                        />
-                      </td>
-                      <td className="px-3 py-2">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            onClick={() => {
-                              setPreviewQuote(q);
-                              setShowPreview(true);
-                            }}
-                            title="View details"
-                            className={btnIcon}
-                          >
-                            <Eye size={16} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+      <Table
+        columns={[
+          { key: 'id', label: <SortHeader label="Quotation No" field="id" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (_, q) => <span className="font-semibold text-slate-900">{q.quotation_number || `Q${q.id}`}</span> },
+          { key: 'date', label: <SortHeader label="Date" field="date" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (value) => new Date(value).toLocaleDateString() },
+          { key: 'customer', label: <SortHeader label="Customer" field="customer" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (_, q) => getRelationName(q, 'customer_detail', 'customer') || '-' },
+          { key: 'line', label: <SortHeader label="Line" field="line" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (_, q) => getRelationName(q, 'line_detail', 'line') || '-' },
+          { key: 'route', label: 'Route', render: (_, q) => `${q.destination_from_detail?.name || q.destination_from?.name || '-'} → ${q.destination_to_detail?.name || q.destination_to?.name || '-'}` },
+          { key: 'rate_type', label: 'Rate Type', render: (value) => <span className="inline-flex rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">{value}</span> },
+          { key: 'total', label: <SortHeader label="Total" field="total" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, className: 'text-right', render: (_, q) => <span className="font-semibold tabular-nums text-slate-900">{formatMoney((q.details || []).reduce((sum, d) => sum + parseFloat(d.total || 0), 0))}</span> },
+          { key: 'items', label: 'Items', className: 'text-center', render: (_, q) => (q.details || []).length },
+          { key: 'status', label: 'Status', className: 'text-center', render: (_, q) => (
+            <select
+              value={q.status || 'PENDING'}
+              onChange={(e) => handleStatusChange(q.id, e.target.value)}
+              disabled={updating === q.id}
+              className={`rounded border px-2 py-1 text-xs font-semibold cursor-pointer ${
+                updating === q.id ? 'opacity-50 cursor-not-allowed' : ''
+              } ${
+                (q.status || 'PENDING') === 'PENDING'
+                  ? 'bg-yellow-100 text-yellow-700 border-yellow-300'
+                  : (q.status || 'PENDING') === 'CLOSED'
+                  ? 'bg-green-100 text-green-700 border-green-300'
+                  : 'bg-red-100 text-red-700 border-red-300'
+              }`}
+            >
+              <option value="PENDING">PENDING</option>
+              <option value="CLOSED">CLOSED</option>
+              <option value="REJECTED">REJECTED</option>
+            </select>
+          ) },
+          { key: 'remarks', label: 'Remarks', render: (_, q) => (
+            <input
+              type="text"
+              value={q.remarks || ''}
+              onChange={(e) => {
+                const updatedRemarks = e.target.value;
+                setQuotations((prev) => prev.map((qu) => qu.id === q.id ? { ...qu, remarks: updatedRemarks } : qu));
+              }}
+              onBlur={(e) => {
+                if (e.target.value !== (q._savedRemarks ?? '')) handleRemarksChange(q.id, e.target.value);
+              }}
+              onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }}
+              placeholder="Enter remarks..."
+              disabled={updating === q.id}
+              className={`w-full max-w-xs rounded border border-slate-300 px-2 py-1 text-xs focus:border-tide focus:outline-none focus:ring-2 focus:ring-tide/25 ${
+                updating === q.id ? 'opacity-50 cursor-not-allowed' : ''
+              }`}
+            />
+          ) },
+          { key: 'actions', label: 'Actions', className: 'text-center', render: (_, q) => (
+            <button onClick={() => { setPreviewQuote(q); setShowPreview(true); }} title="View details" className={btnIcon}>
+              <Eye size={16} />
+            </button>
+          ) },
+        ]}
+        data={paginatedData}
+        searchable={false}
+        sortable={false}
+        paginated={false}
+        maxHeight={null}
+        tableClassName="min-w-[900px]"
+        emptyState={{ title: 'No quotations found', description: 'Try adjusting your filters or create a new quotation', icon: FileText }}
+      />
 
-            {/* Pagination */}
-            {totalPages > 1 && (
-              <Pagination
-                currentPage={currentPage}
-                totalPages={totalPages}
-                pageSize={itemsPerPage}
-                total={filteredData.length}
-                onPageChange={setCurrentPage}
-                showPageSizeOptions={false}
-              />
-            )}
-          </>
-        )}
-      </div>
+      {totalPages > 1 && (
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          pageSize={itemsPerPage}
+          total={filteredData.length}
+          onPageChange={setCurrentPage}
+          showPageSizeOptions={false}
+        />
+      )}
 
       {/* Preview Modal */}
       {showPreview && previewQuote && (
@@ -749,44 +644,20 @@ export default function QuotationReport() {
               {/* Line items */}
               <div>
                 <h3 className="mb-3 font-bold text-slate-900">Line Items</h3>
-                <div className="overflow-x-auto rounded-md border border-slate-200">
-                  <table className="w-full text-sm">
-                    <thead className="border-b border-slate-200 bg-slate-100">
-                      <tr>
-                        <th className="px-3 py-2 text-left font-semibold text-slate-900">Particulars</th>
-                        <th className="px-3 py-2 text-right font-semibold text-slate-900">Qty</th>
-                        <th className="px-3 py-2 text-right font-semibold text-slate-900">Rate</th>
-                        {/* VAT % column - COMMENTED OUT
-                        <th className="px-3 py-2 text-right font-semibold text-slate-900">VAT %</th>
-                        */}
-                        <th className="px-3 py-2 text-right font-semibold text-slate-900">Total</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(previewQuote.details || []).map((item, idx) => (
-                        <tr key={idx} className="border-b border-slate-100">
-                          <td className="px-3 py-2 text-slate-700">
-                            {item.billing_item_detail?.name || item.billing_item?.name || '-'}
-                          </td>
-                          <td className="px-3 py-2 text-right text-slate-700">
-                            {parseFloat(item.quantity).toFixed(2)}
-                          </td>
-                          <td className="px-3 py-2 text-right text-slate-700">
-                            {formatMoney(parseFloat(item.rate))}
-                          </td>
-                          {/* VAT % cell - COMMENTED OUT
-                          <td className="px-3 py-2 text-right text-slate-700">
-                            {parseFloat(item.vat_percentage).toFixed(2)}%
-                          </td>
-                          */}
-                          <td className="px-3 py-2 text-right font-semibold text-slate-900">
-                            {formatMoney(parseFloat(item.total))}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <Table
+                  columns={[
+                    { key: 'particulars', label: 'Particulars', render: (_, item) => item.billing_item_detail?.name || item.billing_item?.name || '-' },
+                    { key: 'quantity', label: 'Qty', className: 'text-right', render: (value) => parseFloat(value).toFixed(2) },
+                    { key: 'rate', label: 'Rate', className: 'text-right', render: (value) => formatMoney(parseFloat(value)) },
+                    { key: 'total', label: 'Total', className: 'text-right', render: (value) => <span className="font-semibold text-slate-900">{formatMoney(parseFloat(value))}</span> },
+                  ]}
+                  data={previewQuote.details || []}
+                  searchable={false}
+                  sortable={false}
+                  paginated={false}
+                  maxHeight={null}
+                  containerClassName="rounded-md"
+                />
               </div>
 
               {/* Totals */}

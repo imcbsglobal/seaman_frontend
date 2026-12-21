@@ -35,6 +35,7 @@ const groups = [
     icon: BarChart3,
     items: [
       ["reports/quotation", "Quotation", FileText],
+      ["reports/booking", "Booking", Briefcase],
     ],
   },
 ];

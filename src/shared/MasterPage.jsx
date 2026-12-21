@@ -3,6 +3,8 @@ import { Pencil, Plus, Trash2, Search, X } from "lucide-react";
 import PageHeader from "./PageHeader";
 import Modal from "./Modal";
 import { apiFetch } from "./api";
+import Table from "../components/data/Table";
+import Button from "../components/common/Button";
 
 const inputClass =
   "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-tide focus:ring-2 focus:ring-tide/25";
@@ -205,60 +207,45 @@ export default function MasterPage({ title, description, noun, endpoint, columns
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-slate-200">
-            <tr>
-              {columns.map((c) => (
-                <th key={c.key} className="px-4 py-2.5 font-bold text-slate-900">
-                  {c.label}
-                </th>
-              ))}
-              <th className="px-4 py-2.5" />
-            </tr>
-          </thead>
-          <tbody>
-            {!loading && rows.length === 0 && (
-              <tr>
-                <td colSpan={columns.length + 1} className="px-4 py-6 text-center text-slate-500">
-                  {searchQuery ? `No ${noun}s found matching "${searchQuery}"` : `No ${noun} added yet.`}
-                </td>
-              </tr>
-            )}
-            {rows.map((row) => (
-              <tr key={row.id} className="border-t border-slate-100 hover:bg-slate-50 transition-colors">
-                {columns.map((c, idx) => (
-                  <td
-                    key={c.key}
-                    className={`px-4 py-2.5 ${
-                      idx === 0 ? "cursor-pointer font-medium text-tide hover:text-tide-dark" : ""
-                    }`}
-                    onClick={() => idx === 0 && setEditing(row)}
-                  >
-                    {show(row[c.key])}
-                  </td>
-                ))}
-                <td className="whitespace-nowrap px-4 py-2.5 text-right">
-                  <button
-                    onClick={() => setEditing(row)}
-                    aria-label={`Edit ${noun}`}
-                    className="mr-3 text-tide-dark hover:text-ink transition-colors"
-                  >
-                    <Pencil size={16} className="inline" />
-                  </button>
-                  <button
-                    onClick={() => remove(row)}
-                    aria-label={`Delete ${noun}`}
-                    className="text-red-600 hover:text-red-800 transition-colors"
-                  >
-                    <Trash2 size={16} className="inline" />
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Table
+        columns={[
+          ...columns.map((column, index) => ({
+            ...column,
+            render: (value, row) => index === 0
+              ? <button onClick={() => setEditing(row)} className="font-medium text-tide hover:text-tide-dark">{show(value)}</button>
+              : show(value),
+          })),
+          {
+            key: "actions",
+            label: "Actions",
+            sortable: false,
+            className: "text-right whitespace-nowrap",
+            render: (_, row) => (
+              <>
+                <button onClick={() => setEditing(row)} aria-label={`Edit ${noun}`} className="mr-3 text-tide-dark hover:text-ink transition-colors">
+                  <Pencil size={16} className="inline" />
+                </button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  icon={Trash2}
+                  onClick={() => remove(row)}
+                  aria-label={`Delete ${noun}`}
+                  title={`Delete ${noun}`}
+                />
+              </>
+            ),
+          },
+        ]}
+        data={rows}
+        loading={loading}
+        searchable={false}
+        sortable={false}
+        paginated={false}
+        emptyState={{
+          title: searchQuery ? `No ${noun}s found matching "${searchQuery}"` : `No ${noun} added yet.`,
+        }}
+      />
 
       {editing && (
         <MasterForm

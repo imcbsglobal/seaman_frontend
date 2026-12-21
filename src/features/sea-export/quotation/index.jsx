@@ -6,7 +6,9 @@ import {
 import { apiFetch } from '../../../shared/api';
 import { useToast } from '../../../context/useToast.js';
 import { useCurrencyFormatter } from '../../../hooks/useCurrencyFormatter';
+import { Button } from '../../../components';
 import DatePicker from '../../../components/forms/DatePicker';
+import Table from '../../../components/data/Table';
 import PageHeader from '../../../shared/PageHeader';
 import SearchableDropdown from '../../../components/common/SearchableDropdown';
 import {
@@ -16,7 +18,6 @@ import {
   PAGE_WIDTH_CLASS,
   PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
-  DANGER_BUTTON_CLASS,
 } from '../../../utils/uiStyles';
 
 const fieldCls = `${FIELD_CONTROL_CLASS} !h-8 !px-2 !py-1 !text-xs`;
@@ -24,7 +25,7 @@ const labelCls = FIELD_LABEL_CLASS;
 const shipmentLabelCls = 'mb-0.5 block text-xs font-medium leading-4 text-slate-700';
 
 const cellCls =
-  'h-7 w-full rounded-md border-0 bg-transparent px-1 py-1 text-xs text-slate-800 outline-none focus:bg-white focus:ring-1 focus:ring-tide/40';
+  'h-7 w-full rounded-md border-0 bg-transparent px-1 py-1 text-xs text-slate-800 outline-none focus:bg-white focus:ring-1 focus:ring-tide/40 placeholder:text-black';
 const cellNumCls = `${cellCls} text-right tabular-nums`;
 const iconBtn = ICON_BUTTON_CLASS;
 const compactToolBtn = `${SECONDARY_BUTTON_CLASS} !h-8 !px-3 !py-1.5 !text-xs`;
@@ -63,7 +64,7 @@ const newRow = () => ({
   billing_item_id: null,
   cargo_size_id: null,
   quantity: 1,
-  rate: 0,
+  rate: '',
   vat_percentage: 0,
 });
 
@@ -458,7 +459,7 @@ export default function QuotationForm() {
 
   // amount = qty * rate, VAT on that amount - COMMENTED OUT VAT CALCULATION
   const calc = (r) => {
-    const base = (r.quantity || 0) * (r.rate || 0);
+    const base = (r.quantity || 0) * (parseFloat(r.rate) || 0);
     // const vatAmount = includeTax ? (base * (r.vat_percentage || 0)) / 100 : 0;
     const vatAmount = 0; // VAT calculation disabled
     return { base, vatAmount, total: base + vatAmount };
@@ -534,7 +535,7 @@ export default function QuotationForm() {
       billing_item_id: idOf(d.billing_item ?? d.billing_item_id),
       cargo_size_id: idOf(d.cargo_size ?? d.cargo_size_id),
       quantity: parseFloat(d.quantity) || 0,
-      rate: parseFloat(d.rate) || 0,
+      rate: d.rate || d.rate === 0 ? parseFloat(d.rate) : '',
       vat_percentage: parseFloat(d.vat_percentage) || 0,
     }));
     setLineItems(rows.length ? rows : [newRow()]);
@@ -609,7 +610,7 @@ export default function QuotationForm() {
       // include_tax: includeTax, // VAT calculation disabled
       include_tax: false, // VAT not needed
       details: rows.map((row) => {
-        const { vatAmount, total } = calc(row);
+        const { total } = calc(row);
         return {
           billing_item: row.billing_item_id,
           cargo_size: row.cargo_size_id || null,
@@ -684,8 +685,9 @@ export default function QuotationForm() {
   };
 
   const handlePrintQuotation = async () => {
-    if (!savedList[editIndex]) return;
+    if (busy || !savedList[editIndex]) return;
     const quotation = savedList[editIndex];
+    setBusy(true);
     try {
       const response = await apiFetch(`${QUOTATION_URL}${quotation.id}/print/`);
       if (response.html) {
@@ -695,6 +697,8 @@ export default function QuotationForm() {
     } catch (e) {
       console.error('Print error:', e);
       showToast('Failed to generate print', 'error');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -707,9 +711,11 @@ export default function QuotationForm() {
   };
 
   const handlePrintLatest = async () => {
-    // If we haven't loaded the saved list yet, fetch it
-    if (mode === 'new' && savedList.length === 0) {
-      try {
+    if (busy) return;
+    setBusy(true);
+    try {
+      // If we haven't loaded the saved list yet, fetch it
+      if (mode === 'new' && savedList.length === 0) {
         const list = await fetchSaved();
         if (!list.length) {
           showToast('No saved quotations found', 'info');
@@ -721,22 +727,19 @@ export default function QuotationForm() {
         if (response.html) {
           setPrintHtml({ html: response.html, filename: response.filename });
         }
-      } catch (e) {
-        console.error('Print error:', e);
-        showToast('Failed to generate print', 'error');
-      }
-    } else if (mode === 'new' && savedList.length > 0) {
-      // We have the list, print the latest
-      const latestQuotation = savedList[savedList.length - 1];
-      try {
+      } else if (mode === 'new' && savedList.length > 0) {
+        // We have the list, print the latest
+        const latestQuotation = savedList[savedList.length - 1];
         const response = await apiFetch(`${QUOTATION_URL}${latestQuotation.id}/print/`);
         if (response.html) {
           setPrintHtml({ html: response.html, filename: response.filename });
         }
-      } catch (e) {
-        console.error('Print error:', e);
-        showToast('Failed to generate print', 'error');
       }
+    } catch (e) {
+      console.error('Print error:', e);
+      showToast('Failed to generate print', 'error');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -959,166 +962,148 @@ export default function QuotationForm() {
         </div>
 
         {/* Editable rows - only this area scrolls */}
-        <div ref={tableWrapRef} className="min-h-0 flex-1 overflow-auto [scrollbar-gutter:stable]">
-          <table className="w-full min-w-[860px] table-fixed text-sm">
-            <colgroup>
-              <col style={{ width: '4%' }} />
-              <col style={{ width: '12%' }} />
-              <col style={{ width: '28%' }} />
-              <col style={{ width: '10%' }} />
-              <col style={{ width: '12%' }} />
-              <col style={{ width: '12%' }} />
-              <col style={{ width: '12%' }} />
-              <col style={{ width: '5%' }} />
-            </colgroup>
-            <thead className="sticky top-0 z-10 bg-slate-100">
-              <tr>
-                <th className="px-3 py-1.5 text-center text-xs font-semibold text-slate-700">#</th>
-                <th className="px-3 py-1.5 text-left text-xs font-semibold text-slate-700">Cargo size</th>
-                <th className="px-3 py-1.5 text-left text-xs font-semibold text-slate-700">Particulars*</th>
-                <th className="px-3 py-1.5 text-right text-xs font-semibold text-slate-700">Qty</th>
-                <th className="px-3 py-1.5 text-right text-xs font-semibold text-slate-700">Rate</th>
-                <th className="px-3 py-1.5 text-right text-xs font-semibold text-slate-700">Gross value</th>
-                {/* VAT columns - COMMENTED OUT
-                <th className="px-3 py-1.5 text-right text-xs font-semibold text-slate-700">VAT %</th>
-                <th className="px-3 py-1.5 text-right text-xs font-semibold text-slate-700">VAT amt</th>
-                */}
-                <th className="px-3 py-1.5 text-right text-xs font-semibold text-slate-700">Total</th>
-                <th className="px-3 py-1.5" aria-label="Actions" />
-              </tr>
-            </thead>
-            <tbody>
-              {lineItems.map((row, i) => {
-                const { vatAmount, total } = calc(row);
-                return (
-                  <tr key={row.id} className="border-b border-slate-200 hover:bg-slate-100/60">
-                    <td className="px-3 py-1 text-center text-xs font-semibold text-slate-400">{i + 1}</td>
-                    <td className="px-2 py-1">
-                      <select
-                        value={row.cargo_size_id ? String(row.cargo_size_id) : ''}
-                        onChange={(e) =>
-                          updateRow(row.id, 'cargo_size_id', e.target.value ? parseInt(e.target.value) : null)
-                        }
-                        className={cellCls}
-                      >
-                        <option value="">Select</option>
-                        {cargoSizes.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="px-2 py-1">
-                      <SearchableDropdown
-                        value={row.billing_item_id}
-                        onChange={(value) =>
-                          updateRow(row.id, 'billing_item_id', value)
-                        }
-                        options={billingItems}
-                        placeholder="Select item"
-                        labelKey="name"
-                        valueKey="id"
-                        className="text-xs"
-                      />
-                    </td>
-                    <td className="px-2 py-1">
-                      <input
-                        type="number"
-                        min="0"
-                        value={row.quantity}
-                        onChange={(e) => updateRow(row.id, 'quantity', parseFloat(e.target.value) || 0)}
-                        className={`${cellNumCls} [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
-                        style={{ WebkitAppearance: 'textfield' }}
-                      />
-                    </td>
-                    <td className="px-2 py-1">
-                      <input
-                        type="number"
-                        min="0"
-                        value={row.rate}
-                        onChange={(e) => updateRow(row.id, 'rate', parseFloat(e.target.value) || 0)}
-                        className={`${cellNumCls} [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
-                        style={{ WebkitAppearance: 'textfield' }}
-                      />
-                    </td>
-                    <td className="px-3 py-1 text-right font-semibold tabular-nums text-slate-900">
-                      {formatMoney(calc(row).base)}
-                    </td>
-                    {/* VAT % input - COMMENTED OUT
-                    <td className="px-2 py-1">
-                      <input
-                        type="number"
-                        min="0"
-                        value={row.vat_percentage}
-                        onChange={(e) => updateRow(row.id, 'vat_percentage', parseFloat(e.target.value) || 0)}
-                        className={`${cellNumCls} [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
-                        style={{ WebkitAppearance: 'textfield' }}
-                      />
-                    </td>
-                    */}
-                    {/* VAT amt display - COMMENTED OUT
-                    <td className="px-3 py-1 text-right tabular-nums text-slate-600">{formatMoney(vatAmount)}</td>
-                    */}
-                    <td className="px-3 py-1 text-right font-bold tabular-nums text-slate-900">
-                      {formatMoney(total)}
-                    </td>
-                    <td className="px-2 py-1 text-center">
-                      <button
-                        onClick={() => removeRow(row.id)}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-tide"
-                        title="Remove row"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Totals: net under Rate, gross under Total */}
-        <div className="shrink-0 overflow-hidden border-t-2 border-brass bg-slate-100 [scrollbar-gutter:stable]">
-          <table className="w-full min-w-[860px] table-fixed text-sm">
-            <colgroup>
-              <col style={{ width: '4%' }} />
-              <col style={{ width: '12%' }} />
-              <col style={{ width: '28%' }} />
-              <col style={{ width: '10%' }} />
-              <col style={{ width: '12%' }} />
-              <col style={{ width: '12%' }} />
-              <col style={{ width: '12%' }} />
-              <col style={{ width: '5%' }} />
-            </colgroup>
-            <tfoot>
-              <tr>
-                <td colSpan={3} className="px-3 py-1 text-xs font-semibold text-slate-500">
-                  Total
-                </td>
-                <td className="px-3 py-1 text-right text-sm font-bold tabular-nums text-slate-900">
-                  {totals.quantity}
-                </td>
-                <td className="px-3 py-1 text-right text-sm font-bold tabular-nums text-slate-900">
-                  {formatMoney(totals.rate)}
-                </td>
-                <td className="px-3 py-1 text-right text-sm font-bold tabular-nums text-slate-900">
-                  {formatMoney(totals.net)}
-                </td>
-                {/* VAT total - COMMENTED OUT
-                <td className="px-3 py-1 text-right text-sm font-bold tabular-nums text-slate-900">
-                  {formatMoney(totals.vatTotal)}
-                </td>
-                */}
-                <td className="px-3 py-1 text-right text-sm font-bold tabular-nums text-tide">
-                  {formatMoney(totals.total)}
-                </td>
-                <td />
-              </tr>
-            </tfoot>
-          </table>
-        </div>
+        <Table
+          className="min-h-0 flex-1"
+          containerClassName="min-h-0 flex-1 overflow-hidden rounded-none border-0 bg-transparent"
+          scrollContainerClassName="min-h-0 flex-1 overflow-auto"
+          tableClassName="w-full min-w-[860px] table-fixed text-sm"
+          footerContainerClassName="shrink-0 overflow-hidden border-t-2 border-brass bg-slate-100"
+          maxHeight={null}
+          scrollContainerRef={tableWrapRef}
+          searchable={false}
+          sortable={false}
+          paginated={false}
+          data={lineItems.map((row, index) => ({ ...row, rowNumber: index + 1 }))}
+          columns={[
+            { key: 'rowNumber', label: '#', width: 'w-[4%]', className: 'text-center text-slate-400' },
+            {
+              key: 'cargo_size_id',
+              label: 'Cargo size',
+              width: 'w-[12%]',
+              cellClassName: '!px-1 !py-1',
+              render: (value, row) => (
+                <select
+                  value={value ? String(value) : ''}
+                  onChange={(e) => updateRow(row.id, 'cargo_size_id', e.target.value ? parseInt(e.target.value) : null)}
+                  className={cellCls}
+                >
+                  <option value="">Select</option>
+                  {cargoSizes.map((size) => <option key={size.id} value={size.id}>{size.name}</option>)}
+                </select>
+              ),
+            },
+            {
+              key: 'billing_item_id',
+              label: 'Particulars*',
+              width: 'w-[28%]',
+              cellClassName: '!px-1 !py-1',
+              render: (value, row) => (
+                <SearchableDropdown
+                  value={value}
+                  onChange={(nextValue) => updateRow(row.id, 'billing_item_id', nextValue)}
+                  options={billingItems}
+                  placeholder="Select item"
+                  labelKey="name"
+                  valueKey="id"
+                  className="text-xs"
+                />
+              ),
+            },
+            {
+              key: 'quantity',
+              label: 'Qty',
+              width: 'w-[10%]',
+              headerClassName: 'justify-center',
+              className: 'text-right',
+              cellClassName: '!px-1 !py-1',
+              render: (value, row) => (
+                <input
+                  type="number"
+                  min="0"
+                  value={value}
+                  onChange={(e) => updateRow(row.id, 'quantity', parseFloat(e.target.value) || 0)}
+                  className={`${cellNumCls} [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
+                  style={{ WebkitAppearance: 'textfield' }}
+                />
+              ),
+            },
+            {
+              key: 'rate',
+              label: 'Rate',
+              width: 'w-[12%]',
+              headerClassName: 'justify-center',
+              className: 'text-right',
+              cellClassName: '!px-1 !py-1',
+              render: (value, row) => (
+                <input
+                  type="number"
+                  min="0"
+                  value={value}
+                  onChange={(e) => updateRow(row.id, 'rate', e.target.value === '' ? '' : parseFloat(e.target.value) || 0)}
+                  placeholder="-"
+                  className={`${cellNumCls} [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
+                  style={{ WebkitAppearance: 'textfield' }}
+                />
+              ),
+            },
+            {
+              key: 'grossValue',
+              label: 'Gross value',
+              width: 'w-[12%]',
+              headerClassName: 'justify-center',
+              className: 'text-right font-semibold tabular-nums',
+              render: (_, row) => formatMoney(calc(row).base),
+            },
+            {
+              key: 'total',
+              label: 'Total',
+              width: 'w-[12%]',
+              headerClassName: 'justify-center',
+              className: 'text-right font-bold tabular-nums text-slate-900',
+              render: (_, row) => formatMoney(calc(row).total),
+            },
+            {
+              key: 'actions',
+              label: '',
+              width: 'w-[10%]',
+              className: 'text-center',
+              render: (_, row) => (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  icon={Trash2}
+                  onClick={() => removeRow(row.id)}
+                  title="Remove row"
+                  aria-label="Remove row"
+                />
+              ),
+            },
+          ]}
+          footerContent={
+            <>
+              <colgroup>
+                <col style={{ width: '4%' }} />
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '28%' }} />
+                <col style={{ width: '10%' }} />
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '10%' }} />
+              </colgroup>
+              <tfoot>
+                <tr>
+                  <td colSpan={3} className="px-3 py-1 text-xs font-semibold text-slate-500">Total</td>
+                  <td className="px-3 py-1 text-right text-sm font-bold tabular-nums text-slate-900">{totals.quantity}</td>
+                  <td className="px-3 py-1 text-right text-sm font-bold tabular-nums text-slate-900">{formatMoney(totals.rate)}</td>
+                  <td className="px-3 py-1 text-right text-sm font-bold tabular-nums text-slate-900">{formatMoney(totals.net)}</td>
+                  <td className="px-3 py-1 text-right text-sm font-bold tabular-nums text-tide">{formatMoney(totals.total)}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            </>
+          }
+        />
       </section>
 
       {/* ================= BOTTOM ACTION BAR ================= */}
@@ -1129,13 +1114,15 @@ export default function QuotationForm() {
 
         <div className="flex flex-wrap items-center justify-end gap-2">
           {isEdit && (
-            <button
+            <Button
+              variant="danger"
+              size="sm"
+              icon={Trash2}
               onClick={handleRemove}
               disabled={busy}
-              className={`${DANGER_BUTTON_CLASS} !h-8 !px-3 !py-1.5 !text-xs`}
             >
-              <Trash2 size={15} /> Delete
-            </button>
+              Delete
+            </Button>
           )}
 
           {isEdit && (

@@ -6,12 +6,17 @@ import EmptyState from '../data-display/EmptyState';
 import { formatTableValue } from '../../utils/formatUtils';
 import { DEFAULT_PAGE_SIZE } from '../../utils/constants';
 
+const formatHeaderLabel = (label) => {
+  if (typeof label !== 'string' || label.length === 0) return label;
+  return label.charAt(0).toUpperCase() + label.slice(1).toLowerCase();
+};
+
 /**
  * Global Table Component
  * Comprehensive table with sorting, pagination, search, and row selection
  */
 export default function Table({
-  columns = [], // [{key: string, label: string, sortable?: boolean, width?: string}, ...]
+  columns = [], // [{key: string, label: string, sortable?: boolean, width?: string, cellClassName?: string}, ...]
   data = [],
   loading = false,
   error = null,
@@ -21,10 +26,18 @@ export default function Table({
   selectable = false,
   initialPageSize = DEFAULT_PAGE_SIZE,
   onRowClick,
+  rowClassName = () => '',
   onSelectionChange,
   renderCell, // Custom cell renderer: (value, key, row) => ReactNode
   emptyState,
   className = '',
+  containerClassName = '',
+  scrollContainerClassName = '',
+  tableClassName = '',
+  footerContainerClassName = 'shrink-0',
+  footerContent,
+  maxHeight = '600px',
+  scrollContainerRef,
   dense = false,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -149,15 +162,15 @@ export default function Table({
       {/* Table */}
       {paginatedData.length > 0 ? (
         <>
-          <div className="flex h-full flex-col overflow-hidden rounded-md border border-slate-200 bg-white">
+          <div className={`flex h-full flex-col overflow-hidden rounded-md border border-slate-200 bg-white ${containerClassName}`}>
             {/* Table Container with Internal Scrollbar */}
-            <div className="overflow-x-auto overflow-y-auto flex-1" style={{ maxHeight: '600px' }}>
-              <table className="w-full text-left text-sm border-collapse bg-white">
+            <div ref={scrollContainerRef} className={`overflow-x-auto overflow-y-auto flex-1 ${scrollContainerClassName}`} style={{ maxHeight: maxHeight || undefined }}>
+              <table className={`w-full text-left text-sm border-collapse bg-white ${tableClassName}`}>
                 {/* Header */}
                 <thead className="sticky top-0 z-10">
                   <tr className="border-b border-slate-200 bg-slate-100">
                     {selectable && (
-                      <th                       className={`${cellPadding} ${rowHeight} w-10 font-semibold text-slate-700 text-xs uppercase tracking-wide`}>
+                      <th className={`${cellPadding} ${rowHeight} w-10 font-semibold text-slate-700 text-xs tracking-wide`}>
                         <input
                           type="checkbox"
                           checked={selectedRows.size === paginatedData.length && paginatedData.length > 0}
@@ -170,12 +183,12 @@ export default function Table({
                       <th
                         key={col.key}
                         onClick={() => col.sortable && sortable && handleSort(col.key)}
-                        className={`${cellPadding} ${rowHeight} font-semibold text-slate-700 text-xs uppercase tracking-wide ${
+                        className={`${cellPadding} ${rowHeight} font-semibold text-slate-700 text-xs tracking-wide ${
                           col.sortable && sortable ? 'cursor-pointer hover:text-slate-700 transition-colors' : ''
-                        } ${col.width || ''}`}
+                        } ${col.width || ''} ${col.className || ''}`}
                       >
-                        <div className="flex items-center gap-1.5">
-                          {col.label}
+                        <div className={`flex items-center gap-1.5 ${col.headerClassName || ''}`}>
+                          {formatHeaderLabel(col.label)}
                           {col.sortable && sortable && (
                             sortConfig.key === col.key ? (
                               sortConfig.direction === 'asc' ? (
@@ -199,7 +212,7 @@ export default function Table({
                     <tr
                       key={row.id || idx}
                       onClick={() => onRowClick?.(row)}
-                      className={`border-b border-slate-100 transition-colors hover:bg-red-50/60 last:border-b-0 ${onRowClick ? 'cursor-pointer' : ''}`}
+                      className={`border-b border-slate-100 transition-colors hover:bg-red-50/60 last:border-b-0 ${onRowClick ? 'cursor-pointer' : ''} ${rowClassName(row, idx)}`}
                     >
                       {selectable && (
                         <td className={`${cellPadding} ${rowHeight}`} onClick={e => e.stopPropagation()}>
@@ -212,10 +225,10 @@ export default function Table({
                         </td>
                       )}
                       {columns.map(col => (
-                        <td key={col.key} className={`${cellPadding} ${rowHeight} text-slate-700`}>
+                        <td key={col.key} className={`${cellPadding} ${rowHeight} text-slate-700 ${col.className || ''} ${col.cellClassName || ''}`}>
                           {col.render
                             ? col.render(row[col.key], row)
-                            : renderCell 
+                            : renderCell
                             ? renderCell(row[col.key], col.key, row)
                             : formatTableValue(row[col.key])
                           }
@@ -226,6 +239,14 @@ export default function Table({
                 </tbody>
               </table>
             </div>
+
+            {footerContent && (
+              <div className={footerContainerClassName}>
+                <table className={`w-full text-left text-sm border-collapse ${tableClassName}`}>
+                  {footerContent}
+                </table>
+              </div>
+            )}
 
             {/* Pagination */}
             {paginated && (

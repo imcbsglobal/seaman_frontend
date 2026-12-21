@@ -17,24 +17,24 @@
  * </Button>
  */
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 
 export function useAsyncAction() {
   const [loading, setLoading] = useState(false);
+  const runningRef = useRef(false);
 
   const execute = useCallback(async (asyncFn) => {
-    if (loading) return; // Prevent multiple clicks
+    if (runningRef.current) return;
     
+    runningRef.current = true;
     try {
       setLoading(true);
-      await asyncFn();
-    } catch (error) {
-      // Error handling is done by the caller
-      throw error;
+      return await asyncFn();
     } finally {
+      runningRef.current = false;
       setLoading(false);
     }
-  }, [loading]);
+  }, []);
 
   return { loading, execute };
 }

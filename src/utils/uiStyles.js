@@ -14,12 +14,12 @@ export const SECONDARY_BUTTON_CLASS =
 export const DANGER_BUTTON_CLASS =
   "inline-flex items-center justify-center gap-2 rounded-md bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-60";
 export const ICON_BUTTON_CLASS =
-  "inline-flex size-10 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tide disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex size-10 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-700 transition-all hover:-translate-y-px hover:border-slate-400 hover:bg-slate-100 hover:text-tide hover:shadow-sm active:translate-y-0 active:scale-[.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tide disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:shadow-none";
 
 export const TABLE_WRAPPER_CLASS = "overflow-x-auto rounded-md border border-slate-200 bg-white";
 export const TABLE_CLASS = "w-full text-left text-sm";
 export const TABLE_HEAD_CLASS = "border-b border-slate-200 bg-slate-100";
-export const TABLE_HEADER_CELL_CLASS = "px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-700";
+export const TABLE_HEADER_CELL_CLASS = "px-4 py-2.5 text-xs font-semibold tracking-wide text-slate-700";
 export const TABLE_ROW_CLASS =
   "border-b border-slate-100 transition-colors hover:bg-red-50/60 last:border-b-0";
 export const TABLE_CELL_CLASS = "px-4 py-2.5 text-slate-700";

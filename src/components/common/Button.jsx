@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { BUTTON_SIZES, BUTTON_VARIANTS } from '../../utils/constants';
 
 /**
@@ -24,8 +25,27 @@ export default function Button({
   type = 'button',
   ...props
 }) {
+  const [actionPending, setActionPending] = useState(false);
+  const actionPendingRef = useRef(false);
+
+  const handleClick = async (event) => {
+    if (!onClick || disabled || loading || actionPendingRef.current) return;
+
+    actionPendingRef.current = true;
+    setActionPending(true);
+    try {
+      await onClick(event);
+    } finally {
+      actionPendingRef.current = false;
+      setActionPending(false);
+    }
+  };
+
+  const isLoading = loading || actionPending;
+  const hasContent = children !== null && children !== undefined && children !== false && children !== '';
+
   // Base classes
-  const baseClasses = 'inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed';
+  const baseClasses = 'inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-all hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[.98] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none';
 
   // Size classes
   const sizeClasses = {
@@ -54,12 +74,12 @@ export default function Button({
   return (
     <button
       type={type}
-      disabled={disabled || loading}
+      disabled={disabled || isLoading}
       className={finalClasses}
-      onClick={onClick}
+      onClick={handleClick}
       {...props}
     >
-      {loading ? (
+      {isLoading ? (
         <>
           {/* Modern spinner loader */}
           <svg 
@@ -83,12 +103,12 @@ export default function Button({
               strokeLinecap="round"
             />
           </svg>
-          <span>{children}</span>
+          {hasContent && <span>{children}</span>}
         </>
       ) : (
         <>
           {Icon && iconPosition === 'left' && <Icon size={16} />}
-          <span>{children}</span>
+          {hasContent && <span>{children}</span>}
           {Icon && iconPosition === 'right' && <Icon size={16} />}
         </>
       )}
