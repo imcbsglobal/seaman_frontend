@@ -83,6 +83,11 @@ export async function apiFetch(path, options = {}) {
 
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(errorText(data) || "Request failed.");
+  if (!res.ok) {
+    // Create error with full data for field-specific error messages
+    const error = new Error(errorText(data) || "Request failed.");
+    error.response = data; // Attach full response data to error
+    throw error;
+  }
   return data;
 }

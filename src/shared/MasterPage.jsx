@@ -5,6 +5,8 @@ import Modal from "./Modal";
 import { apiFetch } from "./api";
 import Table from "../components/data/Table";
 import Button from "../components/common/Button";
+import { useToast } from "../context/useToast";
+import { extractErrorMessage } from "../utils/errorFormatter";
 
 const inputClass =
   "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-tide focus:ring-2 focus:ring-tide/25";
@@ -17,7 +19,7 @@ function show(value) {
 function MasterForm({ title, fields, initial, onClose, onSave }) {
   const [values, setValues] = useState(initial);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const { showToast } = useToast();
 
   function change(field, e) {
     let value = e.target.value;
@@ -28,12 +30,12 @@ function MasterForm({ title, fields, initial, onClose, onSave }) {
 
   async function submit(e) {
     e.preventDefault();
-    setError("");
     setSaving(true);
     try {
       await onSave(values);
     } catch (err) {
-      setError(err.message);
+      const errorMsg = extractErrorMessage(err);
+      showToast(errorMsg, 'error');
       setSaving(false);
     }
   }
@@ -74,12 +76,6 @@ function MasterForm({ title, fields, initial, onClose, onSave }) {
           )}
         </div>
 
-        {error && (
-          <p role="alert" className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
-          </p>
-        )}
-
         <div className="mt-6 flex justify-end gap-2">
           <button
             type="button"
@@ -105,9 +101,9 @@ export default function MasterPage({ title, description, noun, endpoint, columns
   const [rows, setRows] = useState([]);
   const [allRows, setAllRows] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [editing, setEditing] = useState(null); // null | row (edit) | {} (new)
   const [searchQuery, setSearchQuery] = useState("");
+  const { showToast } = useToast();
 
   useEffect(() => {
     apiFetch(endpoint)
@@ -117,9 +113,12 @@ export default function MasterPage({ title, description, noun, endpoint, columns
         setAllRows(rows);
         setRows(rows);
       })
-      .catch((e) => setError(e.message))
+      .catch((e) => {
+        const errorMsg = extractErrorMessage(e);
+        showToast(errorMsg, 'error');
+      })
       .finally(() => setLoading(false));
-  }, [endpoint]);
+  }, [endpoint, showToast]);
 
   // Filter rows based on search query
   useEffect(() => {
@@ -161,7 +160,8 @@ export default function MasterPage({ title, description, noun, endpoint, columns
       setAllRows(updatedData);
       setRows(updatedData);
     } catch (err) {
-      setError(err.message);
+      const errorMsg = extractErrorMessage(err);
+      showToast(errorMsg, 'error');
     }
   }
 
@@ -179,12 +179,6 @@ export default function MasterPage({ title, description, noun, endpoint, columns
           </button>
         }
       />
-
-      {error && (
-        <p role="alert" className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      )}
 
       {/* Search Bar */}
       <div className="mb-4 flex gap-2 rounded-md border border-slate-200 bg-white px-4 py-2.5">

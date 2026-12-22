@@ -786,7 +786,7 @@ export default function QuotationForm() {
         <section className="rounded-md border border-slate-200 bg-white p-3 shadow-sm">
           <SectionTitle>Customer</SectionTitle>
           <SearchableDropdown
-            label="Select customer*"
+            label="Select customer"
             value={header.customer_id}
             onChange={(value) => handleHeaderChange('customer_id', value)}
             options={customers}
@@ -828,8 +828,12 @@ export default function QuotationForm() {
               />
             </div>
             <div>
+              <label className={shipmentLabelCls}>
+                Valid till
+                <span className="text-red-600 font-bold"> *</span>
+              </label>
               <DatePicker
-                label="Valid till"
+                label=""
                 value={header.validity_date}
                 onChange={(value) => handleHeaderChange('validity_date', value)}
                 valueFormat="iso"
@@ -837,7 +841,10 @@ export default function QuotationForm() {
               />
             </div>
             <div>
-              <label className={shipmentLabelCls}>Line*</label>
+              <label className={shipmentLabelCls}>
+                Line
+                <span className="text-red-600 font-bold"> *</span>
+              </label>
               <select
                 value={header.line_id ? String(header.line_id) : ''}
                 onChange={(e) =>
@@ -867,7 +874,10 @@ export default function QuotationForm() {
             </div>
 
             <div>
-              <label className={shipmentLabelCls}>From port</label>
+              <label className={shipmentLabelCls}>
+                From port
+                <span className="text-red-600 font-bold"> *</span>
+              </label>
               <select
                 value={header.destination_from ? String(header.destination_from) : ''}
                 onChange={(e) =>
@@ -884,7 +894,10 @@ export default function QuotationForm() {
               </select>
             </div>
             <div>
-              <label className={shipmentLabelCls}>To port</label>
+              <label className={shipmentLabelCls}>
+                To port
+                <span className="text-red-600 font-bold"> *</span>
+              </label>
               <select
                 value={header.destination_to ? String(header.destination_to) : ''}
                 onChange={(e) =>
@@ -901,7 +914,10 @@ export default function QuotationForm() {
               </select>
             </div>
             <div>
-              <label className={shipmentLabelCls}>Goods Type</label>
+              <label className={shipmentLabelCls}>
+                Goods Type
+                <span className="text-red-600 font-bold"> *</span>
+              </label>
               <select
                 value={header.goods_type}
                 onChange={(e) => handleHeaderChange('goods_type', e.target.value)}

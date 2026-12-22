@@ -2,7 +2,10 @@ import { useRef, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button, DatePicker, Table } from "../../../components";
 import SearchableDropdown from "../../../components/common/SearchableDropdown";
+import RequiredLabel from "../../../components/common/RequiredLabel";
 import { useCurrencyFormatter } from "../../../hooks/useCurrencyFormatter";
+import { useToast } from "../../../context/useToast";
+import { extractErrorMessage } from "../../../utils/errorFormatter";
 import {
   FIELD_CONTROL_CLASS,
   PAGE_WIDTH_CLASS,
@@ -16,7 +19,6 @@ import {
   Save,
   Trash2,
   X,
-  AlertCircle,
   Loader,
 } from "lucide-react";
 import {
@@ -103,18 +105,21 @@ const dateClass =
 
 /* ---------- small building blocks ---------- */
 
-function Field({ label, span = "", children }) {
+function Field({ label, span = "", required = false, children }) {
   return (
     <label className={`flex min-w-0 flex-col gap-1 ${span}`}>
-      <span className={labelClass}>{label}</span>
+      <span className={labelClass}>
+        {label}
+        {required && <span className="text-red-600 font-bold"> *</span>}
+      </span>
       {children}
     </label>
   );
 }
 
-function Text({ label, span, value, onChange, list, type = "text", right, readOnly, disabled }) {
+function Text({ label, span, value, onChange, list, type = "text", right, readOnly, disabled, required = false }) {
   return (
-    <Field label={label} span={span}>
+    <Field label={label} span={span} required={required}>
       <input
         type={type}
         value={value}
@@ -128,9 +133,9 @@ function Text({ label, span, value, onChange, list, type = "text", right, readOn
   );
 }
 
-function Select({ label, span, value, onChange, options = [], placeholder = "Select...", disabled }) {
+function Select({ label, span, value, onChange, options = [], placeholder = "Select...", disabled, required = false }) {
   return (
-    <Field label={label} span={span}>
+    <Field label={label} span={span} required={required}>
       <select
         value={value || ""}
         onChange={(e) => onChange?.(e.target.value ? parseInt(e.target.value) : "")}
@@ -181,6 +186,7 @@ function Btn({ icon: Icon, children, onClick, disabled, tone = "default", title,
 export default function SeaExportPage() {
   const navigate = useNavigate();
   const formatMoney = useCurrencyFormatter();
+  const { showToast } = useToast();
   const saved = useRef({ job: null, bls: [emptyBl] });
 
   const [job, setJob] = useState(makeEmptyJob);
@@ -188,7 +194,6 @@ export default function SeaExportPage() {
   const [idx, setIdx] = useState(0);
   const [tab, setTab] = useState("bl");
   const [dirty, setDirty] = useState(false);
-  const [notice, setNotice] = useState("");
   const [cSel, setCSel] = useState(0); // selected container row
   const [chSel, setChSel] = useState(0); // selected charge row
   const [marksShown, setMarksShown] = useState(1); // rows on screen in Marks and numbers
@@ -196,7 +201,6 @@ export default function SeaExportPage() {
   const [focusRow, setFocusRow] = useState(null); // { section, i }: row to scroll to / focus after "+"
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
 
   // Edit mode: the saved bookings (oldest → newest) and which one is on screen
   const [bookings, setBookings] = useState([]);
@@ -254,7 +258,7 @@ export default function SeaExportPage() {
       setBillingItems(bi);
     } catch (err) {
       console.error("Failed to load master data:", err);
-      setError(`Failed to load master data: ${err.message}`);
+      showToast(`Failed to load master data: ${err.message}`, 'error');
     }
   }
 
@@ -282,8 +286,6 @@ export default function SeaExportPage() {
     setDirty(false);
     setMarksShown(1);
     setGoodsShown(1);
-    setNotice("");
-    setError("");
     setBookings([]);
     setBookingIdx(-1);
     loadNextJobNo();
@@ -293,7 +295,6 @@ export default function SeaExportPage() {
   async function saveJob() {
     try {
       setLoading(true);
-      setError("");
       const payload = mapFormToApi(job, bls);
       const isUpdate = !!job.bookingId;
       const result = isUpdate
@@ -303,10 +304,10 @@ export default function SeaExportPage() {
       if (isUpdate && bookingIdx >= 0) {
         setBookings((list) => list.map((b, i) => (i === bookingIdx ? result : b)));
       }
-      setNotice(isUpdate ? "Booking updated successfully" : "Booking created successfully");
+      showToast(isUpdate ? "Booking updated successfully" : "Booking created successfully", 'success');
     } catch (err) {
-      setError(err.message || "Failed to save booking");
-      setNotice("");
+      const errorMsg = extractErrorMessage(err);
+      showToast(errorMsg, 'error');
     } finally {
       setLoading(false);
     }
@@ -322,17 +323,16 @@ export default function SeaExportPage() {
     if (dirty && !window.confirm("Discard the changes on this screen?")) return;
     try {
       setLoading(true);
-      setError("");
       const list = asList(await fetchBookings()).slice().reverse(); // oldest → newest
       if (list.length === 0) {
-        setNotice("No saved bookings found.");
+        showToast("No saved bookings found.", 'info');
         return;
       }
       setBookings(list);
       showBooking(list, list.length - 1);
-      setNotice("");
     } catch (err) {
-      setError(err.message || "Failed to load bookings");
+      const errorMsg = extractErrorMessage(err);
+      showToast(errorMsg, 'error');
     } finally {
       setLoading(false);
     }
@@ -343,7 +343,6 @@ export default function SeaExportPage() {
     if (index < 0 || index >= bookings.length) return;
     if (dirty && !window.confirm("Discard the changes on this screen?")) return;
     showBooking(bookings, index);
-    setNotice("");
   }
 
   async function deleteJob() {
@@ -351,7 +350,6 @@ export default function SeaExportPage() {
     if (!window.confirm(`Delete job ${job.jobNo}?`)) return;
     try {
       setLoading(true);
-      setError("");
       await deleteBooking(job.bookingId);
       const rest = bookings.filter((_, i) => i !== bookingIdx);
       setBookings(rest);
@@ -366,13 +364,14 @@ export default function SeaExportPage() {
         setCSel(0);
         setChSel(0);
         setMarksShown(1);
-    setGoodsShown(1);
+        setGoodsShown(1);
         setDirty(false);
         loadNextJobNo();
       }
-      setNotice("Booking deleted successfully");
+      showToast("Booking deleted successfully", 'success');
     } catch (err) {
-      setError(err.message || "Failed to delete booking");
+      const errorMsg = extractErrorMessage(err);
+      showToast(errorMsg, 'error');
     } finally {
       setLoading(false);
     }
@@ -384,7 +383,6 @@ export default function SeaExportPage() {
     setBls(saved.current.bls);
     setIdx(0);
     setDirty(false);
-    setNotice("");
   }
 
   function deleteBl() {
@@ -601,14 +599,6 @@ export default function SeaExportPage() {
 
   return (
     <div className={`${PAGE_WIDTH_CLASS} flex h-full min-h-0 flex-col gap-3 overflow-y-auto lg:overflow-hidden`}>
-      {/* Error display */}
-      {error && (
-        <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3">
-          <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-red-600" />
-          <p className="text-sm text-red-700">{error}</p>
-        </div>
-      )}
-
       {/* Toolbar */}
       <div className={`${cardClass} flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2`}>
         <h1 className="shrink-0 text-base font-semibold text-ink">
@@ -685,13 +675,14 @@ export default function SeaExportPage() {
           options={vessels.map((v) => ({ id: v.id, code: v.code, name: v.name }))}
           onChange={setJobField("vessel")}
           placeholder="Select vessel..."
+          required
         />
 
-        <Text label="Voyage No." span="lg:col-span-1" value={job.voyage} onChange={setJobField("voyage")} />
+        <Text label="Voyage No." span="lg:col-span-1" value={job.voyage} onChange={setJobField("voyage")} required />
 
         <Text label="Master B/L No." span="lg:col-span-2" value={job.masterBl} onChange={setJobField("masterBl")} />
 
-        <Text label="Ref No." span="lg:col-span-1" value={job.refNo} readOnly />
+        <Text label="Ref No." span="lg:col-span-1" value={job.refNo} onChange={setJobField("refNo")} />
 
         <Select
           label="Line"
@@ -700,6 +691,7 @@ export default function SeaExportPage() {
           options={lines.map((l) => ({ id: l.id, code: l.code, name: l.name }))}
           onChange={setJobField("line")}
           placeholder="Select line..."
+          required
         />
 
         <Select
@@ -709,6 +701,7 @@ export default function SeaExportPage() {
           options={ports.map((p) => ({ id: p.id, code: p.code, name: p.name }))}
           onChange={setJobField("agent")}
           placeholder="Select agent port..."
+          required
         />
 
         <Select
@@ -718,6 +711,7 @@ export default function SeaExportPage() {
           options={ports.map((p) => ({ id: p.id, code: p.code, name: p.name }))}
           onChange={setJobField("portLoad")}
           placeholder="Select loading port..."
+          required
         />
 
         <Select
@@ -727,6 +721,7 @@ export default function SeaExportPage() {
           options={ports.map((p) => ({ id: p.id, code: p.code, name: p.name }))}
           onChange={setJobField("portDisch")}
           placeholder="Select discharge port..."
+          required
         />
 
         <Select
@@ -736,6 +731,7 @@ export default function SeaExportPage() {
           options={users.map((u) => ({ id: u.id, code: u.code, name: u.name }))}
           onChange={setJobField("user")}
           placeholder="Select user..."
+          required
         />
       </section>
 
@@ -1105,8 +1101,6 @@ export default function SeaExportPage() {
         </div>
       </section>
 
-      {/* Status notice */}
-      {notice && <p role="status" className="text-sm text-slate-600">{notice}</p>}
     </div>
   );
 }

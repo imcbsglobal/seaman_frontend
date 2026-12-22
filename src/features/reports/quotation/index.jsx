@@ -6,6 +6,7 @@ import {
 import { apiFetch } from '../../../shared/api';
 import { useCurrencyFormatter } from '../../../hooks/useCurrencyFormatter';
 import { useToast } from '../../../context/useToast';
+import { extractErrorMessage } from '../../../utils/errorFormatter';
 import { DatePicker, Pagination, Table } from '../../../components';
 import PageHeader from '../../../shared/PageHeader';
 import {
@@ -83,7 +84,6 @@ export default function QuotationReport() {
 
   const [quotations, setQuotations] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [updating, setUpdating] = useState(null); // Track which quotation is being updated
 
   // Filter state
@@ -135,7 +135,10 @@ export default function QuotationReport() {
       })
       .catch((err) => {
         console.error('Failed to load quotations:', err);
-        if (active) setError('Failed to load quotations. Please try again.');
+        if (active) {
+          const errorMsg = extractErrorMessage(err);
+          showToast(errorMsg, 'error');
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -147,12 +150,12 @@ export default function QuotationReport() {
 
   const handleRetry = async () => {
     setLoading(true);
-    setError(null);
     try {
       setQuotations(await fetchQuotations());
     } catch (err) {
       console.error('Failed to load quotations:', err);
-      setError('Failed to load quotations. Please try again.');
+      const errorMsg = extractErrorMessage(err);
+      showToast(errorMsg, 'error');
     } finally {
       setLoading(false);
     }
@@ -377,17 +380,6 @@ export default function QuotationReport() {
           </>
         }
       />
-
-      {error && (
-        <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          <div className="flex items-center justify-between gap-3">
-            <span>{error}</span>
-            <button type="button" onClick={handleRetry} className={btnSecondary}>
-              Retry
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Filters */}
       <div className="rounded-md border border-slate-200 bg-white p-3 shadow-sm">
