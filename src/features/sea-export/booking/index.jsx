@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Button, DatePicker, Table } from "../../../components";
 import SearchableDropdown from "../../../components/common/SearchableDropdown";
 import RequiredLabel from "../../../components/common/RequiredLabel";
+import PageHeader from "../../../shared/PageHeader";
 import { useCurrencyFormatter } from "../../../hooks/useCurrencyFormatter";
 import { useToast } from "../../../context/useToast";
 import { extractErrorMessage } from "../../../utils/errorFormatter";
@@ -39,6 +40,8 @@ import {
   fetchUsers,
   fetchUnits,
   fetchBillingItems,
+  fetchQuotations,
+  fetchQuotationDetail,
 } from "./bookingApi";
 
 const tabs = [
@@ -196,6 +199,13 @@ export default function SeaExportPage() {
   const [dirty, setDirty] = useState(false);
   const [cSel, setCSel] = useState(0); // selected container row
   const [chSel, setChSel] = useState(0); // selected charge row
+  
+  // State for manual vessel and line entry
+  const [vesselOther, setVesselOther] = useState("");
+  const [lineOther, setLineOther] = useState("");
+  const [showVesselInput, setShowVesselInput] = useState(false);
+  const [showLineInput, setShowLineInput] = useState(false);
+  
   const [marksShown, setMarksShown] = useState(1); // rows on screen in Marks and numbers
   const [goodsShown, setGoodsShown] = useState(1); // rows on screen in Description of goods
   const [focusRow, setFocusRow] = useState(null); // { section, i }: row to scroll to / focus after "+"
@@ -215,6 +225,7 @@ export default function SeaExportPage() {
   const [users, setUsers] = useState([]);
   const [units, setUnits] = useState([]);
   const [billingItems, setBillingItems] = useState([]);
+  const [quotations, setQuotations] = useState([]);
 
   const bl = bls[idx];
   // Auto totals from the goods rows
@@ -246,8 +257,8 @@ export default function SeaExportPage() {
 
   async function loadMasterData() {
     try {
-      const [l, p, cs, v, u, un, bi] = await Promise.all([
-        fetchLines(), fetchPorts(), fetchCargoSizes(), fetchVessels(), fetchUsers(), fetchUnits(), fetchBillingItems(),
+      const [l, p, cs, v, u, un, bi, q] = await Promise.all([
+        fetchLines(), fetchPorts(), fetchCargoSizes(), fetchVessels(), fetchUsers(), fetchUnits(), fetchBillingItems(), fetchQuotations(),
       ]);
       setLines(l);
       setPorts(p);
@@ -256,6 +267,7 @@ export default function SeaExportPage() {
       setUsers(u);
       setUnits(un);
       setBillingItems(bi);
+      setQuotations(q);
     } catch (err) {
       console.error("Failed to load master data:", err);
       showToast(`Failed to load master data: ${err.message}`, 'error');
@@ -273,6 +285,11 @@ export default function SeaExportPage() {
     setDirty(false);
     setMarksShown(1);
     setGoodsShown(1);
+    // Set toggle states for manual entries
+    setVesselOther(j.vesselOther || "");
+    setLineOther(j.lineOther || "");
+    setShowVesselInput(!!j.vesselOther && !j.vessel);
+    setShowLineInput(!!j.lineOther && !j.line);
     saved.current = { job: j, bls: b };
   }
 
@@ -295,7 +312,8 @@ export default function SeaExportPage() {
   async function saveJob() {
     try {
       setLoading(true);
-      const payload = mapFormToApi(job, bls);
+      const payload = mapFormToApi(job, bls, vesselOther, lineOther);
+      console.log("Booking payload being sent:", JSON.stringify(payload, null, 2));
       const isUpdate = !!job.bookingId;
       const result = isUpdate
         ? await updateBooking(job.bookingId, payload)
@@ -303,8 +321,25 @@ export default function SeaExportPage() {
       applyBooking(result);
       if (isUpdate && bookingIdx >= 0) {
         setBookings((list) => list.map((b, i) => (i === bookingIdx ? result : b)));
+        showToast(isUpdate ? "Booking updated successfully" : "Booking created successfully", 'success');
+      } else {
+        // After creating a new booking, clear the form for next entry
+        showToast("Booking created successfully", 'success');
+        setJob(makeEmptyJob());  // This sets booking_number to ""
+        setBls([emptyBl]);
+        setIdx(0);
+        setCSel(0);
+        setChSel(0);
+        setMarksShown(1);
+        setGoodsShown(1);
+        setBookingIdx(-1);
+        setDirty(false);
+        setVesselOther("");
+        setLineOther("");
+        setShowVesselInput(false);
+        setShowLineInput(false);
+        loadNextJobNo();
       }
-      showToast(isUpdate ? "Booking updated successfully" : "Booking created successfully", 'success');
     } catch (err) {
       const errorMsg = extractErrorMessage(err);
       showToast(errorMsg, 'error');
@@ -519,7 +554,7 @@ export default function SeaExportPage() {
   }
 
   /* charge actions (charges live on the current BL) */
-  const newChargeRow = () => ({ charge: "", narration: "", qty: "1", rate: "" });
+  const newChargeRow = () => ({ charge: "", narration: "", qty: "1", rate: "", quotation_number: "" });
   const chargeRows = bl.charges || [];
   const rowTotal = (c) => (parseFloat(c.qty) || 0) * (parseFloat(c.rate) || 0);
   const chargesTotal = chargeRows.reduce((sum, c) => sum + rowTotal(c), 0);
@@ -562,6 +597,57 @@ export default function SeaExportPage() {
     setDirty(true);
   }
 
+  // Handle quotation selection: fetch quotation details and populate charges
+  async function handleFetchQuotationCharges(quotationId) {
+    if (!quotationId) {
+      showToast("Please select a quotation", "error");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const quotation = await fetchQuotationDetail(quotationId);
+      
+      if (!quotation.details || quotation.details.length === 0) {
+        showToast("Selected quotation has no line items", "warning");
+        setLoading(false);
+        return;
+      }
+
+      // Transform quotation details to charges format
+      const newCharges = quotation.details.map((detail, idx) => {
+        const charge = {
+          charge: detail.billing_item_detail?.code || "",
+          narration: detail.billing_item_detail?.name || "",
+          qty: String(detail.quantity || ""),
+          rate: String(detail.rate || ""),
+          quotation_number: String(quotation.quotation_number || ""),
+        };
+        console.log(`Charge ${idx}:`, charge);
+        return charge;
+      });
+
+      console.log("Full quotation data:", quotation);
+      console.log("Transformed charges:", newCharges);
+
+      // ADD charges to ALL BLs (append, not replace)
+      setBls((list) =>
+        list.map((b) => ({ 
+          ...b, 
+          charges: [...(b.charges || []), ...newCharges] 
+        }))
+      );
+
+      setDirty(true);
+      showToast(`Quotation ${quotation.quotation_number} charges added to all BLs (${newCharges.length} items)`, "success");
+    } catch (err) {
+      console.error("Failed to fetch quotation:", err);
+      showToast(`Failed to fetch quotation charges: ${extractErrorMessage(err)}`, "error");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   // Default row: whenever the Charges tab is open and the BL has no rows, add one blank row
   useEffect(() => {
     if (tab === "charges" && (bl.charges || []).length === 0) {
@@ -579,8 +665,8 @@ export default function SeaExportPage() {
         variant="danger"
         size="sm"
         icon={Trash2}
-        title="Delete row"
-        aria-label="Delete row"
+        title="Remove row"
+        aria-label="Remove row"
         onClick={onDelete}
       />
       <button
@@ -597,54 +683,37 @@ export default function SeaExportPage() {
   const marksActions = (i) => rowActionButtons(() => deleteMarksRow(i), () => addMarksRowAfter(i));
   const goodsActions = (i) => rowActionButtons(() => deleteGoodsRow(i), () => addGoodsRowAfter(i));
 
+  const isEdit = editing;
+
   return (
-    <div className={`${PAGE_WIDTH_CLASS} flex h-full min-h-0 flex-col gap-3 overflow-y-auto lg:overflow-hidden`}>
-      {/* Toolbar */}
-      <div className={`${cardClass} flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2`}>
-        <h1 className="shrink-0 text-base font-semibold text-ink">
-          Sea Export
-          {editing && (
-            <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
-              {bookingIdx + 1} of {bookings.length}
-            </span>
-          )}
-        </h1>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {editing && (
-            <Btn icon={Trash2} tone="danger" onClick={deleteJob} disabled={loading}>Delete</Btn>
-          )}
-          {editing && (
-            <Btn
-              icon={ChevronLeft}
-              title="Previous booking"
-              label="Previous booking"
-              onClick={() => goTo(bookingIdx - 1)}
-              disabled={loading || bookingIdx <= 0}
-            />
-          )}
-          <Btn icon={Pencil} onClick={editJob} disabled={loading}>Edit</Btn>
-          {editing && (
-            <Btn
-              icon={ChevronRight}
-              title="Next booking"
-              label="Next booking"
-              onClick={() => goTo(bookingIdx + 1)}
-              disabled={loading || bookingIdx >= bookings.length - 1}
-            />
-          )}
-          <span aria-hidden="true" className="mx-1 h-5 w-px bg-slate-200" />
-          <Btn
-            icon={loading ? Loader : Save}
-            tone="primary"
-            onClick={saveJob}
-            disabled={!dirty || loading}
+    <div className={`${PAGE_WIDTH_CLASS} flex h-full min-h-0 flex-col gap-2 overflow-y-auto lg:overflow-hidden`}>
+      <PageHeader
+        title={isEdit ? 'Edit Booking' : 'New Booking'}
+        titleClassName="text-lg font-semibold text-ink"
+        spacing="none"
+        actions={
+          <button
+            onClick={() => { 
+              if (editing) { 
+                setBookingIdx(-1);
+                setJob(makeEmptyJob());
+                setBls([emptyBl]);
+                setIdx(0);
+                setCSel(0);
+                setDirty(false);
+              } else { 
+                navigate('/'); 
+              } 
+            }}
+            disabled={loading}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-200 hover:text-slate-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            aria-label={isEdit ? 'Back to new booking' : 'Close and go to dashboard'}
+            title={isEdit ? 'Back to new booking' : 'Close and go to dashboard'}
           >
-            {loading ? "Saving..." : job.bookingId ? "Update" : "Save"}
-          </Btn>
-          <Btn icon={RefreshCw} onClick={refreshPage} disabled={loading}>Refresh</Btn>
-          <Btn icon={X} onClick={() => navigate("/")} disabled={loading}>Close</Btn>
-        </div>
-      </div>
+            <X size={16} />
+          </button>
+        }
+      />
 
       {/* Job header */}
       <section className={`${cardClass} grid grid-cols-2 gap-x-3 gap-y-2 p-3 lg:grid-cols-12`}>
@@ -668,15 +737,54 @@ export default function SeaExportPage() {
           onChange={setJobField("sailDate")}
         />
 
-        <Select
-          label="Vessel Name"
-          span="lg:col-span-2"
-          value={job.vessel}
-          options={vessels.map((v) => ({ id: v.id, code: v.code, name: v.name }))}
-          onChange={setJobField("vessel")}
-          placeholder="Select vessel..."
-          required
-        />
+        <div className={`flex flex-col gap-1 lg:col-span-2`}>
+          <label className={`text-[11px] font-medium leading-4 text-slate-600`}>
+            Vessel Name
+            <span className="text-red-600 font-bold"> *</span>
+          </label>
+          {!showVesselInput ? (
+            <select
+              value={job.vessel || ""}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === "others") {
+                  setShowVesselInput(true);
+                  setVesselOther(job.vessel || "");
+                } else {
+                  setJobField("vessel")(val ? parseInt(val) : "");
+                  setShowVesselInput(false);
+                }
+              }}
+              className={`${inputClass} !p-0 !px-2 cursor-pointer`}
+            >
+              <option value="">Select vessel...</option>
+              {vessels.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.code} - {v.name}
+                </option>
+              ))}
+              <option value="others">--- Others (Enter manually) ---</option>
+            </select>
+          ) : (
+            <input
+              type="text"
+              value={vesselOther}
+              onChange={(e) => {
+                setVesselOther(e.target.value);
+                setJobField("vessel")(null);  // Keep vessel as null in manual mode
+                setDirty(true);
+              }}
+              onBlur={() => {
+                if (!vesselOther.trim()) {
+                  setShowVesselInput(false);
+                }
+              }}
+              placeholder="Enter vessel name..."
+              autoFocus
+              className={inputClass}
+            />
+          )}
+        </div>
 
         <Text label="Voyage No." span="lg:col-span-1" value={job.voyage} onChange={setJobField("voyage")} required />
 
@@ -684,23 +792,60 @@ export default function SeaExportPage() {
 
         <Text label="Ref No." span="lg:col-span-1" value={job.refNo} onChange={setJobField("refNo")} />
 
-        <Select
-          label="Line"
-          span="lg:col-span-2"
-          value={job.line}
-          options={lines.map((l) => ({ id: l.id, code: l.code, name: l.name }))}
-          onChange={setJobField("line")}
-          placeholder="Select line..."
-          required
-        />
+        <div className={`flex flex-col gap-1 lg:col-span-2`}>
+          <label className={`text-[11px] font-medium leading-4 text-slate-600`}>
+            Line
+            <span className="text-red-600 font-bold"> *</span>
+          </label>
+          {!showLineInput ? (
+            <select
+              value={job.line || ""}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === "others") {
+                  setShowLineInput(true);
+                  setLineOther(job.line || "");
+                } else {
+                  setJobField("line")(val ? parseInt(val) : "");
+                  setShowLineInput(false);
+                }
+              }}
+              className={`${inputClass} !p-0 !px-2 cursor-pointer`}
+            >
+              <option value="">Select line...</option>
+              {lines.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.code} - {l.name}
+                </option>
+              ))}
+              <option value="others">--- Others (Enter manually) ---</option>
+            </select>
+          ) : (
+            <input
+              type="text"
+              value={lineOther}
+              onChange={(e) => {
+                setLineOther(e.target.value);
+                setJobField("line")(null);  // Keep line as null in manual mode
+                setDirty(true);
+              }}
+              onBlur={() => {
+                if (!lineOther.trim()) {
+                  setShowLineInput(false);
+                }
+              }}
+              placeholder="Enter line name..."
+              autoFocus
+              className={inputClass}
+            />
+          )}
+        </div>
 
-        <Select
-          label="Agent (Discharge Port)"
+        <Text
+          label="Via"
           span="lg:col-span-2"
-          value={job.agent}
-          options={ports.map((p) => ({ id: p.id, code: p.code, name: p.name }))}
-          onChange={setJobField("agent")}
-          placeholder="Select agent port..."
+          value={job.via || ""}
+          onChange={setJobField("via")}
           required
         />
 
@@ -737,7 +882,8 @@ export default function SeaExportPage() {
 
       {/* Tabs + content in one card */}
       <section className={`${cardClass} flex min-h-0 flex-1 flex-col`}>
-        <div role="tablist" className="flex gap-1 border-b border-slate-200 px-3">
+        <div className="flex items-center justify-between border-b border-slate-200 px-3">
+          <div role="tablist" className="flex gap-1">
           {tabs.map(([key, label]) => (
             <button
               key={key}
@@ -752,6 +898,24 @@ export default function SeaExportPage() {
               {label}
             </button>
           ))}
+          </div>
+
+          {/* Fetch from Quotation dropdown button */}
+          <SearchableDropdown
+            value=""
+            onChange={(quotationId) => {
+              if (quotationId) handleFetchQuotationCharges(quotationId);
+            }}
+            options={quotations.map(q => ({ 
+              id: q.id, 
+              name: `${q.quotation_number} - ${q.customer_detail?.name || q.customer?.name || 'N/A'}` 
+            }))}
+            placeholder="Fetch Quotation"
+            labelKey="name"
+            valueKey="id"
+            className="text-sm font-medium w-1/2"
+            disabled={loading}
+          />
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col p-3">
@@ -932,36 +1096,7 @@ export default function SeaExportPage() {
 
               {/* Right of Freight Details */}
               <div className="col-span-2 grid grid-cols-2 content-start gap-x-3 gap-y-2 lg:col-span-9 lg:col-start-4 lg:row-span-3 lg:row-start-3 lg:grid-cols-9">
-                <Select
-                  label="Port of Loading"
-                  span="lg:col-span-3"
-                  value={bl.portLoad}
-                  options={ports.map((p) => ({ id: p.id, code: p.code, name: p.name }))}
-                  onChange={setBlField("portLoad")}
-                  placeholder="Select port..."
-                />
-                <Select
-                  label="Port of Discharge"
-                  span="lg:col-span-2"
-                  value={bl.portDisch}
-                  options={ports.map((p) => ({ id: p.id, code: p.code, name: p.name }))}
-                  onChange={setBlField("portDisch")}
-                  placeholder="Select port..."
-                />
-                <Text label="Total Pkg." right readOnly value={totalPkg} />
-                <Text label="BL Issued at" value={bl.blIssuedAt} onChange={setBlField("blIssuedAt")} />
-                <Text label="Gr. Wt. (KG)" right readOnly value={totalWt} />
-                <Text label="Total (CBM)" right readOnly value={totalVol} />
-
                 <Text label="Country of Origin" span="lg:col-span-3" value={bl.countryOrigin} onChange={setBlField("countryOrigin")} />
-                <Select
-                  label="Port of Delivery"
-                  span="lg:col-span-2"
-                  value={bl.portDelivery}
-                  options={ports.map((p) => ({ id: p.id, code: p.code, name: p.name }))}
-                  onChange={setBlField("portDelivery")}
-                  placeholder="Select port..."
-                />
                 <Text label="Receipt Place" span="lg:col-span-2" value={bl.receiptPlace} onChange={setBlField("receiptPlace")} />
                 <Text label="Delivery Place" span="lg:col-span-2" value={bl.deliveryPlace} onChange={setBlField("deliveryPlace")} />
 
@@ -984,7 +1119,7 @@ export default function SeaExportPage() {
                   </div>
                 </div>
                 <Text label="Collect Charge" span="lg:col-span-2" right value={bl.collectCharge} onChange={setBlField("collectCharge")} />
-                <Text label="Delivery Destination Agent" span="lg:col-span-2" value={bl.destAgent} onChange={setBlField("destAgent")} />
+                <Text label="Delivery Via" span="lg:col-span-2" value={bl.via} onChange={setBlField("via")} />
               </div>
             </div>
           )}
@@ -1068,12 +1203,13 @@ export default function SeaExportPage() {
                     />
                   ) },
                   { key: 'narration', label: 'Narration', cellClassName: '!px-1 !py-1', render: (value, row) => <input aria-label="Narration" className={inputClass} value={value} onFocus={() => setChSel(row.rowIndex)} onChange={(e) => setChargeField(row.rowIndex, 'narration', e.target.value)} /> },
+                  { key: 'quotation_number', label: 'Quotation #', width: 'w-28', cellClassName: '!px-1 !py-1', render: (value) => <span className="text-xs font-medium text-slate-700">{value || '-'}</span> },
                   { key: 'qty', label: 'Qty', width: 'w-28', className: 'text-right', cellClassName: '!px-1 !py-1', render: (value, row) => <input aria-label="Qty" className={`${inputClass} text-right tabular-nums`} inputMode="decimal" value={value} onFocus={() => setChSel(row.rowIndex)} onChange={(e) => setChargeField(row.rowIndex, 'qty', e.target.value)} /> },
                   { key: 'rate', label: 'Rate', width: 'w-32', className: 'text-right', cellClassName: '!px-1 !py-1', render: (value, row) => <input aria-label="Rate" className={`${inputClass} text-right tabular-nums`} inputMode="decimal" value={value} onFocus={() => setChSel(row.rowIndex)} onChange={(e) => setChargeField(row.rowIndex, 'rate', e.target.value)} /> },
                   { key: 'total', label: 'Total', width: 'w-36', className: 'text-right', render: (_, row) => <span className="font-medium tabular-nums">{formatMoney(rowTotal(row))}</span> },
                   { key: 'actions', label: 'Action', width: 'w-24', className: '!px-2 text-center', render: (_, row) => (
                     <div className="flex items-center justify-center gap-1">
-                      <Button type="button" variant="danger" size="sm" icon={Trash2} title="Delete row" aria-label="Delete row" onClick={(e) => { e.stopPropagation(); deleteChargeAt(row.rowIndex); }} />
+                      <Button type="button" variant="danger" size="sm" icon={Trash2} title="Remove row" aria-label="Remove row" onClick={(e) => { e.stopPropagation(); deleteChargeAt(row.rowIndex); }} />
                       <button type="button" title="Add row below" aria-label="Add row below" onClick={(e) => { e.stopPropagation(); addChargeAt(row.rowIndex); }} className="flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-200"><Plus className="h-4 w-4" /></button>
                     </div>
                   ) },
@@ -1100,6 +1236,44 @@ export default function SeaExportPage() {
           )}
         </div>
       </section>
+
+      {/* ================= BOTTOM ACTION BAR ================= */}
+      <div className="sticky bottom-0 z-20 flex shrink-0 flex-wrap items-center justify-end gap-2 rounded-md border border-slate-200 bg-slate-100 px-3 py-1.5 shadow-sm lg:static">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {editing && (
+            <Btn
+              icon={ChevronLeft}
+              title="Previous booking"
+              label="Previous booking"
+              onClick={() => goTo(bookingIdx - 1)}
+              disabled={loading || bookingIdx <= 0}
+            />
+          )}
+          <Btn icon={Pencil} onClick={editJob} disabled={loading}>Edit</Btn>
+          {editing && (
+            <Btn
+              icon={ChevronRight}
+              title="Next booking"
+              label="Next booking"
+              onClick={() => goTo(bookingIdx + 1)}
+              disabled={loading || bookingIdx >= bookings.length - 1}
+            />
+          )}
+          
+          {editing && (
+            <Btn icon={Trash2} tone="danger" onClick={deleteJob} disabled={loading}>Remove</Btn>
+          )}
+          <Btn icon={RefreshCw} onClick={refreshPage} disabled={loading}>Refresh</Btn>
+          <Btn
+            icon={loading ? Loader : Save}
+            tone="primary"
+            onClick={saveJob}
+            disabled={!dirty || loading}
+          >
+            {loading ? "Saving..." : job.bookingId ? "Update" : "Save"}
+          </Btn>
+        </div>
+      </div>
 
     </div>
   );

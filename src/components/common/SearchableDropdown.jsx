@@ -122,37 +122,41 @@ export default function SearchableDropdown({
       )}
 
       <div className="relative">
-        {/* Button/Input Trigger */}
-        <button
-          type="button"
-          onClick={() => !disabled && setIsOpen(!isOpen)}
-          disabled={disabled}
-          className={`${baseButtonClasses} ${borderClasses} ${disabledClasses}`}
-          aria-haspopup="listbox"
-          aria-expanded={isOpen}
-        >
-          <span className={selectedOption ? 'text-slate-800' : 'text-slate-500'}>
-            {selectedOption ? selectedOption[labelKey] : placeholder}
-          </span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            {selectedOption && value && !isCompact && (
-              <button
-                type="button"
-                onClick={handleClear}
-                className="rounded p-0.5 hover:bg-slate-100 text-slate-400 hover:text-slate-600"
-                aria-label="Clear selection"
-              >
-                <X size={14} />
-              </button>
-            )}
+        {/* Container for button and clear button */}
+        <div className="relative">
+          {/* Button/Input Trigger */}
+          <button
+            type="button"
+            onClick={() => !disabled && setIsOpen(!isOpen)}
+            disabled={disabled}
+            className={`${baseButtonClasses} ${borderClasses} ${disabledClasses}`}
+            aria-haspopup="listbox"
+            aria-expanded={isOpen}
+          >
+            <span className={selectedOption ? 'text-slate-800' : 'text-slate-500'}>
+              {selectedOption ? selectedOption[labelKey] : placeholder}
+            </span>
             <ChevronDown
               size={isCompact ? 14 : 16}
               className={`text-slate-400 transition-transform duration-200 ${
                 isOpen ? 'rotate-180' : ''
               }`}
             />
-          </div>
-        </button>
+          </button>
+
+          {/* Clear button positioned absolutely over the button */}
+          {selectedOption && value && !isCompact && (
+            <button
+              type="button"
+              onClick={handleClear}
+              className="absolute right-7 top-1/2 -translate-y-1/2 rounded p-0.5 hover:bg-slate-100 text-slate-400 hover:text-slate-600 z-10"
+              aria-label="Clear selection"
+              tabIndex={-1}
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
 
         {/* Search Input in Dropdown */}
         {isOpen && (

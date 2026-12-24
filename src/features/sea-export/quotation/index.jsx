@@ -373,6 +373,10 @@ export default function QuotationForm() {
   const [cargoSizes, setCargoSizes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
+  
+  // State for manual line entry in quotation
+  const [lineOther, setLineOther] = useState("");
+  const [showLineInput, setShowLineInput] = useState(false);
 
   // 'new' = blank quotation, 'edit' = browsing saved quotations
   const [mode, setMode] = useState('new');
@@ -525,6 +529,15 @@ export default function QuotationForm() {
       customer_id: custId !== undefined ? custId : null,
     });
 
+    // Set manual line entry state
+    if (q.line_name && !q.line) {
+      setLineOther(q.line_name);
+      setShowLineInput(true);
+    } else {
+      setLineOther("");
+      setShowLineInput(false);
+    }
+
     // Set selected customer manually (since applyRecord bypasses handleHeaderChange)
     setSelectedCustomer(customerObj || null);
     setIncludeTax(q.include_tax ?? true);
@@ -592,7 +605,7 @@ export default function QuotationForm() {
 
   const handleSave = async () => {
     if (!header.customer_id) return showToast('Please select a customer', 'error');
-    if (!header.line_id) return showToast('Please select a line', 'error');
+    if (!header.line_id && !lineOther.trim()) return showToast('Please select or enter a line', 'error');
 
     const rows = lineItems.filter((r) => r.billing_item_id);
     if (!rows.length) return showToast('Add at least one item with Particulars', 'error');
@@ -601,7 +614,8 @@ export default function QuotationForm() {
     const payload = {
       date: header.date,
       validity_date: header.validity_date || null,
-      line: header.line_id,
+      line: header.line_id || null,
+      line_name: lineOther || "",
       customer: header.customer_id,
       rate_type: header.rate_type,
       destination_from: header.destination_from || null,
@@ -624,6 +638,9 @@ export default function QuotationForm() {
         };
       }),
     };
+    
+    console.log('Saving quotation with payload:', payload);
+    console.log('Details count:', payload.details.length);
 
     setBusy(true);
     try {
@@ -845,20 +862,48 @@ export default function QuotationForm() {
                 Line
                 <span className="text-red-600 font-bold"> *</span>
               </label>
-              <select
-                value={header.line_id ? String(header.line_id) : ''}
-                onChange={(e) =>
-                  handleHeaderChange('line_id', e.target.value ? parseInt(e.target.value) : null)
-                }
-                className={fieldCls}
-              >
-                <option value="">Select line</option>
-                {lines.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
+              {!showLineInput ? (
+                <select
+                  value={header.line_id ? String(header.line_id) : ''}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === "others") {
+                      setShowLineInput(true);
+                      setLineOther(header.line_id || "");
+                    } else {
+                      handleHeaderChange('line_id', val ? parseInt(val) : null);
+                      setShowLineInput(false);
+                    }
+                  }}
+                  className={fieldCls}
+                >
+                  <option value="">Select line</option>
+                  {lines.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                  <option value="others">--- Others (Enter manually) ---</option>
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={lineOther}
+                  onChange={(e) => {
+                    setLineOther(e.target.value);
+                    // Keep line_id as null when in manual mode, use lineOther for the name
+                    handleHeaderChange('line_id', null);
+                  }}
+                  onBlur={() => {
+                    if (!lineOther.trim()) {
+                      setShowLineInput(false);
+                    }
+                  }}
+                  placeholder="Enter line name..."
+                  autoFocus
+                  className={fieldCls}
+                />
+              )}
             </div>
             <div>
               <label className={shipmentLabelCls}>Rate type</label>
@@ -1123,58 +1168,10 @@ export default function QuotationForm() {
       </section>
 
       {/* ================= BOTTOM ACTION BAR ================= */}
-      <div className="sticky bottom-0 z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-100 px-3 py-1.5 shadow-sm lg:static">
-        <button onClick={handleRefresh} disabled={busy} className={compactToolBtn} title="Reset form to initial state">
-          <RefreshCw size={15} className={busy ? 'animate-spin' : ''} /> Refresh
-        </button>
-
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {isEdit && (
-            <Button
-              variant="danger"
-              size="sm"
-              icon={Trash2}
-              onClick={handleRemove}
-              disabled={busy}
-            >
-              Delete
-            </Button>
-          )}
-
-          {isEdit && (
-            <button
-              onClick={handlePrintQuotation}
-              disabled={busy || !savedList[editIndex]}
-              className={compactToolBtn}
-              title="Print current quotation"
-            >
-              <Printer size={15} /> Print
-            </button>
-          )}
-
-          {!isEdit && (
-            <button
-              onClick={handlePrintLatest}
-              disabled={busy}
-              className={compactToolBtn}
-              title="Print the last saved quotation"
-            >
-              <Printer size={15} /> Print
-            </button>
-          )}
-
-          {isEdit && (
-            <button
-              onClick={handleShareQuotation}
-              disabled={busy || !savedList[editIndex]}
-              className={compactToolBtn}
-              title="Share quotation via WhatsApp"
-            >
-              <MessageCircle size={15} /> Share
-            </button>
-          )}
-
-          {isEdit && (
+      <div className="sticky bottom-0 z-20 flex shrink-0 flex-wrap items-center justify-end gap-2 rounded-md border border-slate-200 bg-slate-100 px-3 py-1.5 shadow-sm lg:static">
+        {/* When editing: show < Edit > Remove Refresh Share Print Update */}
+        {isEdit && (
+          <>
             <button
               onClick={() => goTo(editIndex - 1)}
               disabled={busy || editIndex <= 0}
@@ -1183,22 +1180,14 @@ export default function QuotationForm() {
             >
               <ChevronLeft size={18} />
             </button>
-          )}
-
-          <button
-            onClick={isEdit ? exitEdit : enterEdit}
-            disabled={busy}
-            title={isEdit ? 'Back to new quotation' : 'Open saved quotations'}
-            className={
-              isEdit
-                ? `${compactToolBtn} border-tide text-tide hover:bg-red-50`
-                : compactToolBtn
-            }
-          >
-            <Pencil size={15} /> Edit
-          </button>
-
-          {isEdit && (
+            <button
+              onClick={isEdit ? exitEdit : enterEdit}
+              disabled={busy}
+              title={isEdit ? 'Back to new quotation' : 'Open saved quotations'}
+              className={`${compactToolBtn} border-tide text-tide hover:bg-red-50`}
+            >
+              <Pencil size={15} /> Edit
+            </button>
             <button
               onClick={() => goTo(editIndex + 1)}
               disabled={busy || editIndex >= savedList.length - 1}
@@ -1207,17 +1196,85 @@ export default function QuotationForm() {
             >
               <ChevronRight size={18} />
             </button>
-          )}
 
-          <button
-            onClick={handleSave}
-            disabled={busy}
-            className={compactPrimaryBtn}
-          >
-            {busy ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
-            {isEdit ? 'Update' : 'Save'}
-          </button>
-        </div>
+            <Button
+              variant="danger"
+              size="sm"
+              icon={Trash2}
+              onClick={handleRemove}
+              disabled={busy}
+            >
+              Remove
+            </Button>
+
+            <button onClick={handleRefresh} disabled={busy} className={compactToolBtn} title="Refresh current quotation">
+              <RefreshCw size={15} className={busy ? 'animate-spin' : ''} /> Refresh
+            </button>
+
+            <button
+              onClick={handleShareQuotation}
+              disabled={busy || !savedList[editIndex]}
+              className={compactToolBtn}
+              title="Share quotation via WhatsApp"
+            >
+              <MessageCircle size={15} /> Share
+            </button>
+
+            <button
+              onClick={handlePrintQuotation}
+              disabled={busy || !savedList[editIndex]}
+              className={compactToolBtn}
+              title="Print current quotation"
+            >
+              <Printer size={15} /> Print
+            </button>
+
+            <button
+              onClick={handleSave}
+              disabled={busy}
+              className={compactPrimaryBtn}
+            >
+              {busy ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+              Update
+            </button>
+          </>
+        )}
+
+        {/* When creating new: show Edit Refresh Print Save on the right */}
+        {!isEdit && (
+          <>
+            <button
+              onClick={isEdit ? exitEdit : enterEdit}
+              disabled={busy}
+              title="Open saved quotations"
+              className={compactToolBtn}
+            >
+              <Pencil size={15} /> Edit
+            </button>
+
+            <button onClick={handleRefresh} disabled={busy} className={compactToolBtn} title="Reset form to initial state">
+              <RefreshCw size={15} className={busy ? 'animate-spin' : ''} /> Refresh
+            </button>
+
+            <button
+              onClick={handlePrintLatest}
+              disabled={busy}
+              className={compactToolBtn}
+              title="Print the last saved quotation"
+            >
+              <Printer size={15} /> Print
+            </button>
+
+            <button
+              onClick={handleSave}
+              disabled={busy}
+              className={compactPrimaryBtn}
+            >
+              {busy ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+              Save
+            </button>
+          </>
+        )}
       </div>
 
       {printHtml && <PrintModal htmlContent={printHtml} quotation={savedList[editIndex]} onClose={() => setPrintHtml(null)} />}

@@ -105,16 +105,23 @@ export default function BookingReport() {
 
   useEffect(() => {
     let active = true;
-    fetchAll()
-      .then((list) => active && setBookings(list))
-      .catch((err) => {
+    
+    const loadData = async () => {
+      try {
+        const list = await fetchAll();
+        if (active) setBookings(list);
+      } catch (err) {
         console.error('Failed to load bookings:', err);
         if (active) {
           const errorMsg = extractErrorMessage(err);
           showToast(errorMsg, 'error');
         }
-      })
-      .finally(() => active && setLoading(false));
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    loadData();
 
     Promise.all([fetchVessels(), fetchLines(), fetchPorts()])
       .then(([v, l, p]) => {
@@ -126,7 +133,7 @@ export default function BookingReport() {
       .catch((err) => console.error('Failed to load master data:', err));
 
     return () => { active = false; };
-  }, [fetchAll]);
+  }, [fetchAll, showToast]);
 
   const handleRetry = async () => {
     setLoading(true);
@@ -165,8 +172,14 @@ export default function BookingReport() {
       let aVal;
       let bVal;
       switch (sortField) {
-        case 'vessel': aVal = vesselName(a.vessel).toLocaleLowerCase(); bVal = vesselName(b.vessel).toLocaleLowerCase(); break;
-        case 'line': aVal = lineName(a.line).toLocaleLowerCase(); bVal = lineName(b.line).toLocaleLowerCase(); break;
+        case 'vessel': 
+          aVal = (a.vessel_name || vesselName(a.vessel)).toLocaleLowerCase(); 
+          bVal = (b.vessel_name || vesselName(b.vessel)).toLocaleLowerCase(); 
+          break;
+        case 'line': 
+          aVal = (a.line_name || lineName(a.line)).toLocaleLowerCase(); 
+          bVal = (b.line_name || lineName(b.line)).toLocaleLowerCase(); 
+          break;
         case 'charges': aVal = bookingCharges(a); bVal = bookingCharges(b); break;
         case 'date_of_sailing': aVal = dateKey(a.date_of_sailing); bVal = dateKey(b.date_of_sailing); break;
         case 'date': aVal = dateKey(a.date) + String(a.id).padStart(10, '0'); bVal = dateKey(b.date) + String(b.id).padStart(10, '0'); break;
@@ -207,7 +220,7 @@ export default function BookingReport() {
 
     const headers = [
       'Job No', 'Ref No', 'Date', 'Date of Sailing', 'Vessel', 'Voyage No', 'Master B/L No',
-      'Line', 'Agent', 'Port of Loading', 'Port of Discharge',
+      'Line', 'Via', 'Port of Loading', 'Port of Discharge',
       'BLs', 'Containers', 'Total Pkg', 'Gross Wt (KG)', 'Total CBM', 'Charges Total',
     ];
 
@@ -220,7 +233,7 @@ export default function BookingReport() {
       b.voyage_number,
       b.master_bl_number,
       lineName(b.line),
-      portName(b.agent),
+      b.via,
       portName(b.port_of_loading),
       portName(b.port_of_discharge),
       (b.bls || []).length,
@@ -355,9 +368,9 @@ export default function BookingReport() {
           { key: 'job_number', label: <SortHeader label="Job #" field="job_number" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (_, b) => <><div className="font-semibold text-slate-900">{b.job_number}</div><div className="text-xs text-slate-500">{b.booking_number}</div></> },
           { key: 'date', label: <SortHeader label="Date" field="date" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (value) => fmtDate(value) },
           { key: 'date_of_sailing', label: <SortHeader label="Sailing" field="date_of_sailing" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (value) => fmtDate(value) },
-          { key: 'vessel', label: <SortHeader label="Vessel" field="vessel" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (value) => vesselName(value) || '-' },
+          { key: 'vessel', label: <SortHeader label="Vessel" field="vessel" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (_, b) => b.vessel_name || vesselName(b.vessel) || '-' },
           { key: 'voyage_number', label: 'Voyage', render: (value) => value || '-' },
-          { key: 'line', label: <SortHeader label="Line" field="line" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (value) => lineName(value) || '-' },
+          { key: 'line', label: <SortHeader label="Line" field="line" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (_, b) => b.line_name || lineName(b.line) || '-' },
           { key: 'route', label: 'Route', render: (_, b) => `${portName(b.port_of_loading) || '-'} → ${portName(b.port_of_discharge) || '-'}` },
           { key: 'bls', label: 'BLs', className: 'text-center', render: (_, b) => (b.bls || []).length },
           { key: 'containers', label: 'Containers', className: 'text-center', render: (_, b) => containerCount(b) },
@@ -407,11 +420,11 @@ export default function BookingReport() {
                 {[
                   ['Date', fmtDate(previewBooking.date)],
                   ['Date of Sailing', fmtDate(previewBooking.date_of_sailing)],
-                  ['Vessel', vesselName(previewBooking.vessel) || '-'],
+                  ['Vessel', previewBooking.vessel_name || vesselName(previewBooking.vessel) || '-'],
                   ['Voyage No.', previewBooking.voyage_number || '-'],
                   ['Master B/L No.', previewBooking.master_bl_number || '-'],
-                  ['Line', lineName(previewBooking.line) || '-'],
-                  ['Agent (Discharge Port)', portName(previewBooking.agent) || '-'],
+                  ['Line', previewBooking.line_name || lineName(previewBooking.line) || '-'],
+                  ['Agent (Discharge Port)', previewBooking.via || '-'],
                   ['Port of Loading', portName(previewBooking.port_of_loading) || '-'],
                   ['Port of Discharge', portName(previewBooking.port_of_discharge) || '-'],
                   ['Created By', previewBooking.created_by || '-'],

@@ -9,11 +9,13 @@ export const makeEmptyJob = () => ({
   date: new Date().toISOString().split("T")[0],
   sailDate: "",
   vessel: "",
+  vesselOther: "",
   voyage: "",
   masterBl: "",
   refNo: "",
   line: "",
-  agent: "",
+  lineOther: "",
+  via: "",
   portLoad: "",
   portDisch: "",
   user: "",
@@ -26,7 +28,7 @@ export const emptyBl = {
   freightDetails: "",
   portLoad: "", portDisch: "", totalPkg: "", blIssuedAt: "", grossWt: "", totalCbm: "",
   countryOrigin: "", portDelivery: "", receiptPlace: "", deliveryPlace: "", signedOnBehalf: "",
-  freight: "Collect", collectCharge: "", destAgent: "",
+  freight: "Collect", collectCharge: "", via: "",
   containers: [],
   charges: [],
 };
@@ -84,11 +86,13 @@ export function mapApiToForm(api) {
     date: api.date || "",
     sailDate: api.date_of_sailing || "",
     vessel: idOrEmpty(api.vessel),
+    vesselOther: s(api.vessel_name || ""),
     voyage: s(api.voyage_number),
     masterBl: s(api.master_bl_number),
-    refNo: s(api.booking_number),
+    refNo: s(api.ref_no),
     line: idOrEmpty(api.line),
-    agent: idOrEmpty(api.agent),
+    lineOther: s(api.line_name || ""),
+    via: s(api.via || ""),
     portLoad: idOrEmpty(api.port_of_loading),
     portDisch: idOrEmpty(api.port_of_discharge),
     user: idOrEmpty(api.user_master_id),
@@ -122,7 +126,7 @@ export function mapApiToForm(api) {
     signedOnBehalf: s(b.signed_on_behalf),
     freight: b.freight || "Collect",
     collectCharge: s(b.collect_charge),
-    destAgent: s(b.destination_agent),
+    via: s(b.via),
     containers: (b.containers || []).map((c) => ({
       containerNo: s(c.container_number),
       sealNo: s(c.seal_number),
@@ -133,28 +137,30 @@ export function mapApiToForm(api) {
       narration: s(c.narration),
       qty: s(c.qty),
       rate: s(c.rate),
+      quotation_number: s(c.quotation_number),
     })),
   }));
 
   return { job, bls: bls.length ? bls : [emptyBl] };
 }
 
-export function mapFormToApi(job, bls) {
+export function mapFormToApi(job, bls, vesselOther = "", lineOther = "") {
   return {
     job_number: job.jobNo || "",
-    booking_number: job.refNo || "",
+    ref_no: job.refNo || "",
     date: job.date || new Date().toISOString().split("T")[0],
     date_of_sailing: job.sailDate || null,
     vessel: idOrNull(job.vessel),
+    vessel_name: vesselOther || "",
     voyage_number: job.voyage || "",
     master_bl_number: job.masterBl || "",
     line: idOrNull(job.line),
-    agent: idOrNull(job.agent),
+    line_name: lineOther || "",
+    via: job.via || "",
     port_of_loading: idOrNull(job.portLoad),
     port_of_discharge: idOrNull(job.portDisch),
     user_master_id: idOrNull(job.user),
     bls: bls.map((b) => ({
-      serial: b.serial,
       bl_type: b.type,
       bl_number: b.blNo,
       bill_of_entry_number: b.billOfEntry,
@@ -181,7 +187,7 @@ export function mapFormToApi(job, bls) {
       signed_on_behalf: b.signedOnBehalf,
       freight: b.freight || "Collect",
       collect_charge: b.collectCharge === "" ? null : b.collectCharge,
-      destination_agent: b.destAgent,
+      via: b.via,
       containers: (b.containers || [])
         .filter((c) => c.containerNo || c.sealNo || c.size)
         .map((c) => ({
@@ -196,6 +202,7 @@ export function mapFormToApi(job, bls) {
           narration: c.narration,
           qty: numOr(c.qty, 0),
           rate: numOr(c.rate, 0),
+          quotation_number: c.quotation_number || "",
         })),
     })),
   };
@@ -212,3 +219,12 @@ export const fetchVessels = async () => list(await apiFetch("/masters/vessels/")
 export const fetchUsers = async () => list(await apiFetch("/masters/users/"));
 export const fetchUnits = async () => list(await apiFetch("/masters/units/"));
 export const fetchBillingItems = async () => list(await apiFetch("/masters/billing-items/"));
+
+/* ---------- quotations ---------- */
+export async function fetchQuotations() {
+  return list(await apiFetch("/transactions/quotations/"));
+}
+
+export async function fetchQuotationDetail(id) {
+  return apiFetch(`/transactions/quotations/${id}/`);
+}

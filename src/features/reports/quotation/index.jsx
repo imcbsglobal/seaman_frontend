@@ -6,7 +6,6 @@ import {
 import { apiFetch } from '../../../shared/api';
 import { useCurrencyFormatter } from '../../../hooks/useCurrencyFormatter';
 import { useToast } from '../../../context/useToast';
-import { extractErrorMessage } from '../../../utils/errorFormatter';
 import { DatePicker, Pagination, Table } from '../../../components';
 import PageHeader from '../../../shared/PageHeader';
 import {
@@ -28,6 +27,18 @@ const getRelationName = (record, detailKey, relationKey) => {
   const detail = record[detailKey];
   const relation = record[relationKey];
   return String(detail?.name ?? relation?.name ?? '');
+};
+
+// Get line name from either line_detail, line object, or manual line_name field
+const getLineName = (record) => {
+  // First check for manual line_name field (for manually entered lines)
+  if (record.line_name) {
+    return String(record.line_name);
+  }
+  // Fall back to line_detail or line object
+  const lineDetail = record.line_detail;
+  const line = record.line;
+  return String(lineDetail?.name ?? line?.name ?? '');
 };
 
 const getDateKey = (value) => {
@@ -84,6 +95,7 @@ export default function QuotationReport() {
 
   const [quotations, setQuotations] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [updating, setUpdating] = useState(null); // Track which quotation is being updated
 
   // Filter state
@@ -135,10 +147,7 @@ export default function QuotationReport() {
       })
       .catch((err) => {
         console.error('Failed to load quotations:', err);
-        if (active) {
-          const errorMsg = extractErrorMessage(err);
-          showToast(errorMsg, 'error');
-        }
+        if (active) setError('Failed to load quotations. Please try again.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -150,12 +159,12 @@ export default function QuotationReport() {
 
   const handleRetry = async () => {
     setLoading(true);
+    setError(null);
     try {
       setQuotations(await fetchQuotations());
     } catch (err) {
       console.error('Failed to load quotations:', err);
-      const errorMsg = extractErrorMessage(err);
-      showToast(errorMsg, 'error');
+      setError('Failed to load quotations. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -173,7 +182,7 @@ export default function QuotationReport() {
 
       const lineFilter = filters.lineName.trim().toLocaleLowerCase();
       if (lineFilter) {
-        const lineName = getRelationName(q, 'line_detail', 'line').toLocaleLowerCase();
+        const lineName = getLineName(q).toLocaleLowerCase();
         if (!lineName.includes(lineFilter)) {
           return false;
         }
@@ -210,8 +219,8 @@ export default function QuotationReport() {
         aVal = getRelationName(a, 'customer_detail', 'customer').toLocaleLowerCase();
         bVal = getRelationName(b, 'customer_detail', 'customer').toLocaleLowerCase();
       } else if (sortField === 'line') {
-        aVal = getRelationName(a, 'line_detail', 'line').toLocaleLowerCase();
-        bVal = getRelationName(b, 'line_detail', 'line').toLocaleLowerCase();
+        aVal = getLineName(a).toLocaleLowerCase();
+        bVal = getLineName(b).toLocaleLowerCase();
       } else if (sortField === 'total') {
         const qTotalA = (a.details || []).reduce((sum, d) => sum + parseFloat(d.total || 0), 0);
         const qTotalB = (b.details || []).reduce((sum, d) => sum + parseFloat(d.total || 0), 0);
@@ -265,7 +274,7 @@ export default function QuotationReport() {
       setQuotations((prev) =>
         prev.map((q) =>
           q.id === quotationId
-            ? { ...q, ...response, remarks: newRemarks, _savedRemarks: newRemarks }
+            ? { ...q, status: newStatus, ...response }
             : q
         )
       );
@@ -381,6 +390,17 @@ export default function QuotationReport() {
         }
       />
 
+      {error && (
+        <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <div className="flex items-center justify-between gap-3">
+            <span>{error}</span>
+            <button type="button" onClick={handleRetry} className={btnSecondary}>
+              Retry
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Filters */}
       <div className="rounded-md border border-slate-200 bg-white p-3 shadow-sm">
         <div className="mb-2 flex items-center justify-between">
@@ -484,7 +504,7 @@ export default function QuotationReport() {
           { key: 'id', label: <SortHeader label="Quotation No" field="id" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (_, q) => <span className="font-semibold text-slate-900">{q.quotation_number || `Q${q.id}`}</span> },
           { key: 'date', label: <SortHeader label="Date" field="date" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (value) => new Date(value).toLocaleDateString() },
           { key: 'customer', label: <SortHeader label="Customer" field="customer" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (_, q) => getRelationName(q, 'customer_detail', 'customer') || '-' },
-          { key: 'line', label: <SortHeader label="Line" field="line" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (_, q) => getRelationName(q, 'line_detail', 'line') || '-' },
+          { key: 'line', label: <SortHeader label="Line" field="line" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (_, q) => getLineName(q) || '-' },
           { key: 'route', label: 'Route', render: (_, q) => `${q.destination_from_detail?.name || q.destination_from?.name || '-'} → ${q.destination_to_detail?.name || q.destination_to?.name || '-'}` },
           { key: 'rate_type', label: 'Rate Type', render: (value) => <span className="inline-flex rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">{value}</span> },
           { key: 'total', label: <SortHeader label="Total" field="total" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, className: 'text-right', render: (_, q) => <span className="font-semibold tabular-nums text-slate-900">{formatMoney((q.details || []).reduce((sum, d) => sum + parseFloat(d.total || 0), 0))}</span> },
@@ -590,7 +610,7 @@ export default function QuotationReport() {
                 <div>
                   <p className="text-xs font-semibold text-slate-500 uppercase">Line</p>
                   <p className="mt-0.5 text-sm font-medium text-slate-900">
-                    {previewQuote.line_detail?.name || previewQuote.line?.name || '-'}
+                    {getLineName(previewQuote) || '-'}
                   </p>
                 </div>
                 <div>
