@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 
 @theme {
@@ -10,12 +9,12 @@
   --color-foam: #ffffff;
   --color-brass: #c98627;
 
-  --color-slate-50: #ffffff;
+  --color-slate-50: #faf9f8;
   --color-slate-100: #f3f1ef;
   --color-slate-200: #e8e4e0;
   --color-slate-300: #d7d1cb;
   --color-slate-400: #aaa19a;
-  --color-slate-500: #7c746e;
+  --color-slate-500: #706862;
   --color-slate-600: #625a54;
   --color-slate-700: #4b4540;
   --color-slate-800: #292522;
@@ -35,71 +34,84 @@
   --color-red-950: #38090c;
 }
 
-html {
-  background-color: var(--color-foam);
+@layer base {
+  html {
+    background-color: var(--color-foam);
+  }
+
+  body {
+    @apply bg-foam font-sans text-sm text-slate-800 antialiased;
+    min-width: 320px;
+  }
+
+  :where(h1, h2, h3, h4) {
+    @apply font-semibold tracking-tight;
+  }
+
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    @apply outline-2 outline-offset-2 outline-tide;
+  }
+
+  :where(button, a) {
+    @apply transition-colors;
+  }
+
+  button:enabled {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  input:is([type="checkbox"], [type="radio"]) {
+    accent-color: var(--color-tide);
+  }
+
+  .lucide {
+    flex-shrink: 0;
+    stroke-width: 1.8;
+  }
+
+  th {
+    @apply bg-slate-100 text-xs font-semibold text-slate-700;
+  }
+
+  ::selection {
+    background: var(--color-red-100);
+    color: var(--color-ink);
+  }
+
+  * {
+    scrollbar-color: var(--color-slate-300) transparent;
+    scrollbar-width: thin;
+  }
 }
 
-body {
-  @apply bg-foam font-sans text-slate-800 antialiased;
-  min-width: 320px;
-  font-size: 14px;
-  line-height: 1.5;
+@layer components {
+  .ui-panel {
+    @apply rounded-lg border border-slate-200 bg-white shadow-sm;
+  }
+
+  .ui-action-bar {
+    @apply sticky bottom-0 z-20 flex shrink-0 flex-wrap items-center justify-end gap-2 rounded-lg border border-slate-200 bg-slate-100 px-3 py-1.5 shadow-sm lg:static;
+  }
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
+/* Only show feedback for work that lasts long enough to notice. */
+.page-loader {
+  display: none;
 }
-
-button:not(:disabled) {
-  transition: filter 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+main:has([data-page-loading]) + .page-loader {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  place-items: center;
+  pointer-events: none;
+  z-index: 10;
+  animation: reveal-loader 0s 180ms backwards;
 }
-
-button:not(:disabled):hover {
-  filter: brightness(1.08) !important;
-  box-shadow: 0 2px 6px rgb(28 25 23 / 16%) !important;
-  outline: 1px solid rgb(189 23 30 / 20%) !important;
-  outline-offset: 1px;
-}
-
-button:not(:disabled):active {
-  transform: scale(0.98);
-}
-
-h1,
-h2,
-h3,
-h4 {
-  @apply font-semibold;
-  letter-spacing: -0.025em;
-}
-
-/* Menu and submenu styling */
-.sidebar-menu-group,
-[role="menuitem"],
-nav a[class*="font-medium"] {
-  @apply font-semibold;
-}
-
-/* Table headers styling */
-table thead tr,
-thead {
-  @apply bg-slate-100;
-}
-
-table thead th,
-th {
-  @apply font-semibold bg-slate-100 text-slate-700;
-}
-
-::selection {
-  background: #f6c6c4;
-  color: #1c1917;
-}
-
-* {
-  scrollbar-color: #d7d1cb transparent;
-  scrollbar-width: thin;
+@keyframes reveal-loader {
+  from { visibility: hidden; }
+  to { visibility: visible; }
 }

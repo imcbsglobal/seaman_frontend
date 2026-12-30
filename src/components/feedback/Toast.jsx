@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { X, AlertCircle, CheckCircle, AlertTriangle, Info } from 'lucide-react';
 import { NOTIFICATION_TYPES } from '../../utils/constants';
 
@@ -18,49 +18,52 @@ export default function Toast({
   duration = 5000, // Default: 5 seconds
   onClose,
   action,
+  children,
 }) {
+  const expire = useEffectEvent(() => onClose?.());
   useEffect(() => {
     if (duration > 0) {
-      const timer = setTimeout(() => onClose?.(), duration);
+      const timer = setTimeout(() => expire(), duration);
       return () => clearTimeout(timer);
     }
-  }, [duration, onClose]);
+  }, [duration]);
 
-  const icons = {
-    [NOTIFICATION_TYPES.SUCCESS]: { Icon: CheckCircle, color: 'bg-green-50 border-green-200 text-green-800' },
-    [NOTIFICATION_TYPES.ERROR]: { Icon: AlertCircle, color: 'bg-red-50 border-red-200 text-red-800' },
-    [NOTIFICATION_TYPES.WARNING]: { Icon: AlertTriangle, color: 'bg-orange-50 border-orange-200 text-orange-800' },
-    [NOTIFICATION_TYPES.INFO]: { Icon: Info, color: 'bg-blue-50 border-blue-200 text-blue-800' },
+  const styles = {
+    [NOTIFICATION_TYPES.SUCCESS]: { Icon: CheckCircle, panel: 'bg-green-50 border-green-200', icon: 'bg-green-100 text-green-700' },
+    [NOTIFICATION_TYPES.ERROR]: { Icon: AlertCircle, panel: 'bg-red-50 border-red-200', icon: 'bg-red-100 text-tide' },
+    [NOTIFICATION_TYPES.WARNING]: { Icon: AlertTriangle, panel: 'bg-amber-50 border-amber-200', icon: 'bg-amber-100 text-amber-800' },
+    [NOTIFICATION_TYPES.INFO]: { Icon: Info, panel: 'bg-blue-50 border-blue-200', icon: 'bg-blue-100 text-blue-700' },
   };
 
-  const { Icon, color } = icons[type] || icons[NOTIFICATION_TYPES.INFO];
+  const { Icon, panel, icon } = styles[type] || styles[NOTIFICATION_TYPES.INFO];
 
   return (
-    <div className={`rounded-md border ${color} p-3 shadow-md animate-in fade-in slide-in-from-top-2 duration-300`}>
-      <div className="flex items-start gap-3">
-        <Icon size={20} className="flex-shrink-0 mt-0.5" />
-        <div className="flex-1">
-          {title && <h4 className="font-semibold text-sm mb-0.5">{title}</h4>}
-          {message && <p className="text-sm">{message}</p>}
-        </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          {action && (
-            <button
-              onClick={action.onClick}
-              className="text-xs font-medium underline hover:no-underline transition-colors"
-            >
-              {action.label}
-            </button>
-          )}
-          <button
-            onClick={onClose}
-            className="p-1 hover:opacity-70 transition-opacity"
-            aria-label="Close"
-          >
-            <X size={16} />
+    <div
+      role={children ? undefined : type === NOTIFICATION_TYPES.ERROR ? 'alert' : 'status'}
+      aria-atomic="true"
+      className={`ui-panel flex items-start gap-2.5 p-3 shadow-lg ${panel}`}
+    >
+      <span className={`grid size-8 shrink-0 place-items-center rounded-md ${icon}`}>
+        <Icon size={18} aria-hidden="true" />
+      </span>
+      <div className="min-w-0 flex-1 self-center break-words">
+        {title && <h4 className="mb-0.5 text-sm font-semibold text-ink">{title}</h4>}
+        {message && <p className="whitespace-pre-line text-sm leading-5 text-slate-800">{message}</p>}
+        {children}
+        {action && (
+          <button type="button" onClick={action.onClick} className="mt-1 text-xs font-semibold text-tide hover:underline">
+            {action.label}
           </button>
-        </div>
+        )}
       </div>
+      {!children && <button
+        type="button"
+        onClick={onClose}
+        className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-ink"
+        aria-label="Dismiss notification"
+      >
+        <X size={16} />
+      </button>}
     </div>
   );
 }

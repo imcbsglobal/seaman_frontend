@@ -1,28 +1,30 @@
-import { Suspense } from "react";
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./features/auth/AuthContext";
 import { ToastProvider } from "./context/ToastContext.jsx";
-import LoginPage from "./features/auth/LoginPage";
-import SuperAdminLoginPage from "./features/auth/SuperAdminLoginPage";
 import DashboardLayout from "./features/dashboard/DashboardLayout";
 import HomePage from "./features/dashboard/HomePage";
-import SuperAdminLayout from "./features/superadmin/SuperAdminLayout";
-import UsersPage from "./features/superadmin/UsersPage";
 import { routes_extended } from "./features/registry";
-import ProfilePage from "./features/profile/ProfilePage";
+
+const LoginPage = lazy(() => import("./features/auth/LoginPage"));
+const SuperAdminLoginPage = lazy(() => import("./features/auth/SuperAdminLoginPage"));
+const SuperAdminLayout = lazy(() => import("./features/superadmin/SuperAdminLayout"));
+const UsersPage = lazy(() => import("./features/superadmin/UsersPage"));
 
 function AppRoutes() {
   const { session, isInitialized } = useAuth();
   const isSuper = session?.user?.role === "superadmin";
   const home = isSuper ? "/suser" : "/";
 
-  // Show loading state while initializing session
-  if (!isInitialized) {
-    return <div className="p-10 text-center text-sm text-slate-500">Loading…</div>;
-  }
+  const startup = (
+    <div className="startup-loader" role="status" aria-label="Loading Seaman Shipping">
+      <span className="seaman-loader" />
+    </div>
+  );
+  if (!isInitialized) return startup;
 
   return (
-    <Suspense fallback={<p className="p-10 text-sm text-slate-500">Loading…</p>}>
+    <Suspense fallback={startup}>
       <Routes>
         <Route path="/login" element={session ? <Navigate to={home} replace /> : <LoginPage />} />
         <Route path="/login/suser" element={session ? <Navigate to={home} replace /> : <SuperAdminLoginPage />} />
@@ -47,7 +49,6 @@ function AppRoutes() {
           }
         >
           <Route index element={<HomePage />} />
-          <Route path="profile" element={<ProfilePage />} />
           {routes_extended.map(({ path, Page }) => (
             <Route key={path} path={path} element={<Page />} />
           ))}

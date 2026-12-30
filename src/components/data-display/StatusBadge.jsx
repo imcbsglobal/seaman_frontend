@@ -10,7 +10,7 @@ export default function StatusBadge({
   outline = false,
   className = '',
 }) {
-  const config = STATUS_DISPLAY[status] || STATUS_DISPLAY.info;
+  const config = STATUS_DISPLAY[String(status || '').toLowerCase()] || STATUS_DISPLAY.info;
   
   const sizeClasses = {
     sm: 'px-2 py-1 text-xs',
@@ -20,7 +20,7 @@ export default function StatusBadge({
 
   const baseClasses = outline
     ? `border ${config.border} ${config.color} rounded-full font-medium inline-flex items-center gap-1 ${sizeClasses[size] || sizeClasses.md}`
-    : `${config.bg} ${config.color} rounded-full font-medium inline-flex items-center gap-1 ${sizeClasses[size] || sizeClasses.md}`;
+    : `${config.bg} border ${config.border} ${config.color} rounded-full font-semibold inline-flex items-center gap-1 ${sizeClasses[size] || sizeClasses.md}`;
 
   return (
     <span className={`${baseClasses} ${className}`}>

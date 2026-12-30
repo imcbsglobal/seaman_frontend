@@ -1,3 +1,5 @@
+import LoadingState from "../../../shared/LoadingState";
+import { Clipboard } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import PageHeader from "../../../shared/PageHeader";
@@ -10,15 +12,16 @@ import { apiFetch } from "../../../shared/api";
 export default function MasterLanding() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const isAdmin = !user?.clientId || user?.role === "admin";
   const [permissions, setPermissions] = useState({});
-  const [loading, setLoading] = useState(Boolean(user?.clientId));
+  const [loading, setLoading] = useState(!isAdmin);
 
   useEffect(() => {
     let cancelled = false;
 
     const loadPermissions = async () => {
       try {
-        if (user?.username && user?.clientId) {
+        if (!isAdmin && user?.username) {
           const result = await apiFetch(`/user-control/permissions/${user.username}/`);
           const perms = {};
           if (Array.isArray(result)) {
@@ -41,14 +44,13 @@ export default function MasterLanding() {
     return () => {
       cancelled = true;
     };
-  }, [user?.username, user?.clientId]);
+  }, [isAdmin, user?.username, user?.clientId]);
 
-  const isAdmin = !user?.clientId || user?.role === "admin";
   const availableMasters = isAdmin
     ? masterPages_list
     : masterPages_list.filter((page) => permissions[`master.${page.name}`] === true);
   if (loading) {
-    return <div className="p-4 text-center">Loading...</div>;
+    return <LoadingState />;
   }
 
   if (availableMasters.length > 0) {
@@ -58,10 +60,11 @@ export default function MasterLanding() {
   return (
     <div>
       {/* Master selector bar */}
-      <div className="mb-6 border-b border-slate-200 bg-white px-4 py-3">
+      <div className="mb-4 ui-panel px-4 py-3">
         <div className="flex items-center gap-3">
-          <span className="text-sm font-semibold text-slate-700">Master :</span>
+          <span className="text-sm font-semibold text-slate-700">Master</span>
           <MasterDropdown
+            permissions={permissions}
             value={null}
             onChange={(name) => navigate(`/master/${name}`)}
           />
@@ -70,7 +73,7 @@ export default function MasterLanding() {
 
       {/* Page content */}
       <div className={`${PAGE_WIDTH_CLASS} px-4`}>
-        <PageHeader
+        <PageHeader icon={Clipboard}
           title="Master Data"
           description={
             availableMasters.length

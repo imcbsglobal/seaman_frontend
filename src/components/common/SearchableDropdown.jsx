@@ -1,3 +1,4 @@
+import { FIELD_LABEL_CLASS } from '../../utils/uiStyles';
 /**
  * Searchable Dropdown Component
  * Allows users to search/filter options in a dropdown list
@@ -115,7 +116,7 @@ export default function SearchableDropdown({
   return (
     <div className={`block ${className}`} ref={containerRef}>
       {label && (
-        <label className="mb-1 block text-sm font-medium text-slate-700">
+        <label className={FIELD_LABEL_CLASS}>
           {label}
           {required && <span className="text-red-600">*</span>}
         </label>

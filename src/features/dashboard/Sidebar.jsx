@@ -21,7 +21,7 @@ export default function Sidebar({ open, onNavigate }) {
   useEffect(() => {
     const loadPermissions = async () => {
       try {
-        if (user?.username && user?.clientId) {
+        if (!isAdmin && user?.username) {
           const result = await apiFetch(`/user-control/permissions/${user.username}/`);
           const perms = {};
           if (Array.isArray(result)) {
@@ -41,7 +41,7 @@ export default function Sidebar({ open, onNavigate }) {
     };
     
     loadPermissions();
-  }, [user?.username, user?.clientId]);
+  }, [isAdmin, user?.username, user?.clientId]);
 
   // Open the group that matches the current route, default to null (collapsed)
   const [expanded, setExpanded] = useState(() => {

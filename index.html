@@ -4,8 +4,53 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/jpeg" href="/seaman.jpeg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preload" as="image" href="/seaman.jpeg" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" media="print" onload="this.media='all'" />
     <title>SEAMAN SHIPPING LLC</title>
     <style>
+      /* Shared by the initial HTML and React, including before the app CSS loads. */
+      .startup-loader {
+        display: grid;
+        min-height: 100dvh;
+        place-items: center;
+      }
+      .seaman-loader {
+        display: block;
+        position: relative;
+        width: 56px;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: white;
+        box-shadow: 0 8px 28px rgb(69 18 18 / 12%), 0 0 0 6px rgb(255 255 255 / 75%);
+      }
+      .seaman-loader::before, .seaman-loader::after {
+        content: "";
+        position: absolute;
+      }
+      /* Frame just the red emblem above the wordmark. */
+      .seaman-loader::before {
+        inset: 23% 0;
+        animation: seaman-breathe 1.6s ease-in-out infinite;
+        background: url("/seaman.jpeg") center 17% / 100% auto no-repeat;
+      }
+      .seaman-loader::after {
+        inset: 0;
+        border-radius: 50%;
+        border: 3px solid #fbe4e4;
+        border-top-color: #bd171e;
+        border-right-color: #e98585;
+        animation: seaman-turn 1s linear infinite;
+      }
+      @keyframes seaman-breathe {
+        0%, 100% { transform: scale(.86); }
+        50% { transform: scale(1); }
+      }
+      @keyframes seaman-turn { to { transform: rotate(1turn); } }
+      @media (prefers-reduced-motion: reduce) {
+        .seaman-loader::before, .seaman-loader::after { animation: none; }
+      }
+
       /* Global cursor pointer for all interactive elements */
       button,
       a,
@@ -53,7 +98,11 @@
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div role="status" aria-label="Loading Seaman Shipping" class="startup-loader">
+        <span class="seaman-loader"></span>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

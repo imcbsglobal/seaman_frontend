@@ -1,9 +1,11 @@
+import { useToast } from "../../context/useToast";
 import { useState } from "react";
 import { Input, Button } from "../../components";
 import { Link } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 
 export default function SuperAdminLoginPage() {
+  const { showToast } = useToast();
   const { superLogin } = useAuth();
   const [form, setForm] = useState({ username: "", password: "" });
   const [error, setError] = useState("");
@@ -17,8 +19,11 @@ export default function SuperAdminLoginPage() {
     setLoading(true);
     try {
       await superLogin({ username: form.username.trim(), password: form.password });
+      showToast("Signed in successfully", "success");
     } catch (err) {
-      setError(err.message);
+      const message = err.message || "Sign in failed. Check your details and try again.";
+      setError(message);
+      showToast(message, "error");
     } finally {
       setLoading(false);
     }
@@ -50,7 +55,7 @@ export default function SuperAdminLoginPage() {
       </div>
 
       <div className="flex items-center justify-center px-6 py-12">
-        <form onSubmit={handleSubmit} className="relative w-full max-w-md rounded-md border border-slate-200 bg-white p-8 shadow-sm">
+        <form onSubmit={handleSubmit} className="relative w-full max-w-md ui-panel p-8">
           <div className="absolute inset-x-0 top-0 h-1 rounded-t-md bg-gradient-to-r from-ink-soft via-tide-dark to-tide" />
           <h2 className="text-2xl font-semibold text-ink">Super admin sign in</h2>
           <p className="mt-1 text-sm text-slate-600">Enter your super admin username and password.</p>

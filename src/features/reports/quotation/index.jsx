@@ -1,23 +1,28 @@
+import ReportPreview from '../ReportPreview';
+import ShipmentFilters from '../ShipmentFilters';
+import { formatDate } from '../../../utils/dateUtils';
+import SectionHeading from "../../../shared/SectionHeading";
+import LoadingState from "../../../shared/LoadingState";
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  Download, Eye, Loader2, FileText, Filter, X,
+  ListChecks,
+  Download, Eye, FileText,
   ChevronDown, ChevronUp, ArrowUpDown,
 } from 'lucide-react';
 import { apiFetch } from '../../../shared/api';
 import { useCurrencyFormatter } from '../../../hooks/useCurrencyFormatter';
 import { useToast } from '../../../context/useToast';
-import { DatePicker, Pagination, Table } from '../../../components';
+import { Pagination, StatusBadge, Table } from '../../../components';
 import PageHeader from '../../../shared/PageHeader';
 import {
-  FIELD_CONTROL_CLASS,
   PAGE_WIDTH_CLASS,
   SECONDARY_BUTTON_CLASS,
 } from '../../../utils/uiStyles';
+import { STATUS_DISPLAY } from '../../../utils/constants';
+import { extractErrorMessage } from '../../../utils/errorFormatter';
 
 const QUOTATION_URL = '/transactions/quotations/';
 
-const labelCls = 'mb-0.5 block text-xs font-medium leading-4 text-slate-700';
-const fieldCls = `${FIELD_CONTROL_CLASS} !h-8 !px-2 !py-1 !text-xs`;
 const btnSecondary = SECONDARY_BUTTON_CLASS;
 const btnIcon =
   'inline-flex size-10 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-700 ' +
@@ -49,6 +54,48 @@ const getDateKey = (value) => {
   return Number.isNaN(parsedDate.getTime()) ? '' : parsedDate.toISOString().slice(0, 10);
 };
 
+const getNumber = (q) => q.quotation_number || `Q${q.id}`;
+const getCustomer = (q) => getRelationName(q, 'customer_detail', 'customer');
+const getFrom = (q) => getRelationName(q, 'destination_from_detail', 'destination_from') || q.destination_from_obj?.name || '-';
+const getTo = (q) => getRelationName(q, 'destination_to_detail', 'destination_to') || q.destination_to_obj?.name || '-';
+const getRoute = (q) => `${getFrom(q)} \u2192 ${getTo(q)}`;
+
+const emptyFilters = {
+  search: '', customerName: '', lineName: '', route: '',
+  dateFrom: '', dateTo: '', rateType: '', status: '',
+};
+
+const selectors = [
+  { key: 'customerName', label: 'Customer', all: 'All customers', read: getCustomer },
+  { key: 'lineName', label: 'Line', all: 'All lines', read: getLineName },
+  { key: 'route', label: 'Route', all: 'All routes', read: getRoute },
+];
+
+const quotationSelectors = [
+  ...selectors,
+  { key: 'rateType', label: 'Rate Type', all: 'All types', options: [
+    ['SPOT', 'Spot'], ['MARKET', 'Market'], ['CONTRACT', 'Contract'],
+  ] },
+  { key: 'status', label: 'Status', all: 'All statuses', options: [
+    ['PENDING', 'Pending'], ['CLOSED', 'Closed'], ['REJECTED', 'Rejected'],
+  ] },
+];
+
+function filterQuotations(quotations, filters) {
+  const search = filters.search.trim().toLowerCase();
+  return quotations.filter((q) => {
+    if (search && ![getNumber(q), getCustomer(q), getLineName(q)].some(
+      (value) => value.toLowerCase().includes(search)
+    )) return false;
+    if (selectors.some(({ key, read }) => filters[key] && read(q) !== filters[key])) return false;
+    if (filters.rateType && q.rate_type?.toUpperCase() !== filters.rateType) return false;
+    if (filters.status && (q.status || 'PENDING').toUpperCase() !== filters.status) return false;
+    const date = getDateKey(q.date);
+    if ((filters.dateFrom || filters.dateTo) && !date) return false;
+    return (!filters.dateFrom || date >= filters.dateFrom) && (!filters.dateTo || date <= filters.dateTo);
+  });
+}
+
 const fmtDateTime = (v) => {
   if (!v) return '-';
   const d = new Date(v);
@@ -59,12 +106,8 @@ const fmtDateTime = (v) => {
 };
 
 const getStatusColor = (status) => {
-  switch(status) {
-    case 'PENDING': return 'bg-yellow-100 text-yellow-700 border border-yellow-300';
-    case 'CLOSED': return 'bg-green-100 text-green-700 border border-green-300';
-    case 'REJECTED': return 'bg-red-100 text-red-700 border border-red-300';
-    default: return 'bg-slate-100 text-slate-700 border border-slate-300';
-  }
+  const config = STATUS_DISPLAY[String(status || '').toLowerCase()] || STATUS_DISPLAY.info;
+  return `${config.bg} ${config.color} border ${config.border}`;
 };
 
 function SortHeader({ label, field, sortField, sortDir, onSort }) {
@@ -98,16 +141,7 @@ export default function QuotationReport() {
   const [error, setError] = useState(null);
   const [updating, setUpdating] = useState(null); // Track which quotation is being updated
 
-  // Filter state
-  const [filters, setFilters] = useState({
-    customerName: '',
-    lineName: '',
-    dateFrom: '',
-    dateTo: '',
-    rateType: '',
-    status: '',
-  });
-
+  const [filters, setFilters] = useState(emptyFilters);
   // Sort state
   const [sortField, setSortField] = useState('date');
   const [sortDir, setSortDir] = useState('desc');
@@ -118,25 +152,17 @@ export default function QuotationReport() {
 
   // Modal state for preview
   const [previewQuote, setPreviewQuote] = useState(null);
-  const [showPreview, setShowPreview] = useState(false);
 
   const fetchQuotations = useCallback(async () => {
-      const res = await apiFetch(`${QUOTATION_URL}?page_size=100`);
-      const list = res.results || res;
-
-      // Fetch full details for each quotation
-      return Promise.all(
-        list.map((q) =>
-          apiFetch(`${QUOTATION_URL}${q.id}/`)
-            .then((detail) => ({
-              ...q,
-              ...detail,
-              details: detail.details || [],
-              _savedRemarks: detail.remarks || '',
-            }))
-            .catch(() => ({ ...q, details: [], _savedRemarks: q.remarks || '' }))
-        )
-      );
+    // The list serializer includes the same customer, port and line item details as the detail endpoint.
+    const rows = [];
+    let query = '?page_size=100';
+    do {
+      const page = await apiFetch(`${QUOTATION_URL}${query}`);
+      rows.push(...(page.results || page));
+      query = page.next ? new URL(page.next, window.location.href).search : '';
+    } while (query);
+    return rows.map((q) => ({ ...q, details: q.details || [], _savedRemarks: q.remarks || '' }));
   }, []);
 
   useEffect(() => {
@@ -147,7 +173,10 @@ export default function QuotationReport() {
       })
       .catch((err) => {
         console.error('Failed to load quotations:', err);
-        if (active) setError('Failed to load quotations. Please try again.');
+        if (!active) return;
+        const message = `Failed to load quotations: ${extractErrorMessage(err)}`;
+        setError(message);
+        showToast(message, "error");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -155,7 +184,7 @@ export default function QuotationReport() {
     return () => {
       active = false;
     };
-  }, [fetchQuotations]);
+  }, [fetchQuotations, showToast]);
 
   const handleRetry = async () => {
     setLoading(true);
@@ -164,48 +193,16 @@ export default function QuotationReport() {
       setQuotations(await fetchQuotations());
     } catch (err) {
       console.error('Failed to load quotations:', err);
-      setError('Failed to load quotations. Please try again.');
+      const message = `Failed to load quotations: ${extractErrorMessage(err)}`;
+      setError(message);
+      showToast(message, "error");
     } finally {
       setLoading(false);
     }
   };
 
   const filteredData = useMemo(() => {
-    const filtered = quotations.filter((q) => {
-      const customerFilter = filters.customerName.trim().toLocaleLowerCase();
-      if (customerFilter) {
-        const customerName = getRelationName(q, 'customer_detail', 'customer').toLocaleLowerCase();
-        if (!customerName.includes(customerFilter)) {
-          return false;
-        }
-      }
-
-      const lineFilter = filters.lineName.trim().toLocaleLowerCase();
-      if (lineFilter) {
-        const lineName = getLineName(q).toLocaleLowerCase();
-        if (!lineName.includes(lineFilter)) {
-          return false;
-        }
-      }
-
-      const quotationDate = getDateKey(q.date);
-      if (filters.dateFrom && quotationDate < filters.dateFrom) {
-        return false;
-      }
-      if (filters.dateTo && quotationDate > filters.dateTo) {
-        return false;
-      }
-
-      if (filters.rateType && String(q.rate_type || '').toUpperCase() !== filters.rateType) {
-        return false;
-      }
-
-      if (filters.status && String(q.status || 'PENDING').toUpperCase() !== filters.status) {
-        return false;
-      }
-
-      return true;
-    });
+    const filtered = filterQuotations(quotations, filters);
 
     // Sort
     return filtered.sort((a, b) => {
@@ -251,29 +248,29 @@ export default function QuotationReport() {
   };
 
   const handleClearFilters = () => {
-    setFilters({
-      customerName: '',
-      lineName: '',
-      dateFrom: '',
-      dateTo: '',
-      rateType: '',
-      status: '',
-    });
+    setFilters(emptyFilters);
     setCurrentPage(1);
   };
 
-  const handleStatusChange = async (quotationId, newStatus) => {
-    setUpdating(quotationId);
+  const handleStatusChange = async (quotation, newStatus) => {
+    if (quotation.status !== 'PENDING' || newStatus !== 'REJECTED') return;
+    const remarks = (quotation.remarks || '').trim();
+    if (!remarks) {
+      showToast('Add remarks before rejecting this quotation', 'error');
+      return;
+    }
+
+    setUpdating(quotation.id);
     try {
-      const response = await apiFetch(`${QUOTATION_URL}${quotationId}/`, {
+      const response = await apiFetch(`${QUOTATION_URL}${quotation.id}/`, {
         method: 'PATCH',
-        body: JSON.stringify({ status: newStatus }),
+        body: JSON.stringify({ status: newStatus, remarks }),
       });
       
       // Update the quotation in the state
       setQuotations((prev) =>
         prev.map((q) =>
-          q.id === quotationId
+          q.id === quotation.id
             ? { ...q, status: newStatus, ...response }
             : q
         )
@@ -282,7 +279,7 @@ export default function QuotationReport() {
       showToast('Status updated successfully', 'success');
     } catch (err) {
       console.error('Failed to update status:', err);
-      showToast('Failed to update status', 'error');
+      showToast(`Failed to update status: ${extractErrorMessage(err)}`, 'error');
     } finally {
       setUpdating(null);
     }
@@ -306,7 +303,7 @@ export default function QuotationReport() {
       showToast('Remarks updated successfully', 'success');
     } catch (err) {
       console.error('Failed to update remarks:', err);
-      showToast('Failed to update remarks', 'error');
+      showToast(`Failed to update remarks: ${extractErrorMessage(err)}`, 'error');
     } finally {
       setUpdating(null);
     }
@@ -332,19 +329,19 @@ export default function QuotationReport() {
     ];
 
     const rows = filteredData.map((q) => [
-      `Q${q.id}`,
+      getNumber(q),
       q.date,
-      q.customer?.name || '-',
-      q.line?.name || '-',
-      q.destination_from_obj?.name || q.destination_from?.name || '-',
-      q.destination_to_obj?.name || q.destination_to?.name || '-',
+      getCustomer(q) || '-',
+      getLineName(q) || '-',
+      getFrom(q),
+      getTo(q),
       q.rate_type,
       (q.details || []).reduce((sum, d) => sum + parseFloat(d.total || 0), 0),
       (q.details || []).length,
       q.created_at,
     ]);
 
-    const csv = [headers, ...rows].map((r) => r.map((v) => `"${v}"`).join(',')).join('\n');
+    const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v ?? '').replaceAll('"', '""')}"`).join(',')).join('\n');
 
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = window.URL.createObjectURL(blob);
@@ -353,6 +350,7 @@ export default function QuotationReport() {
     a.download = `quotations-${new Date().toISOString().split('T')[0]}.csv`;
     a.click();
     window.URL.revokeObjectURL(url);
+    showToast("Quotation CSV download started", "success");
   };
 
   const handleExportPDF = () => {
@@ -361,23 +359,21 @@ export default function QuotationReport() {
 
   // Pagination
   const totalPages = Math.ceil(filteredData.length / itemsPerPage);
-  const startIdx = (currentPage - 1) * itemsPerPage;
+  const visiblePage = Math.min(currentPage, totalPages || 1);
+  const startIdx = (visiblePage - 1) * itemsPerPage;
   const paginatedData = filteredData.slice(startIdx, startIdx + itemsPerPage);
 
   if (loading) {
     return (
-      <div className="flex h-64 items-center justify-center gap-2 text-sm text-slate-500">
-        <Loader2 size={18} className="animate-spin text-tide" />
-        Loading quotations…
-      </div>
+      <LoadingState>Loading quotations…</LoadingState>
     );
   }
 
   return (
     <div className={`${PAGE_WIDTH_CLASS} flex flex-col gap-4`}>
-      <PageHeader
+      <PageHeader icon={FileText}
         title="Quotation Reports"
-        spacing="compact"
+        spacing="none"
         actions={
           <>
             <button onClick={handleExportCSV} className={btnSecondary}>
@@ -401,94 +397,16 @@ export default function QuotationReport() {
         </div>
       )}
 
-      {/* Filters */}
-      <div className="rounded-md border border-slate-200 bg-white p-3 shadow-sm">
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <Filter size={16} /> Filters
-          </h2>
-          {Object.values(filters).some((v) => v) && (
-            <button
-              onClick={handleClearFilters}
-              className="text-xs font-semibold text-tide hover:text-tide/80"
-            >
-              Clear filters
-            </button>
-          )}
-        </div>
-
-        <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-6">
-          <div className="min-w-0">
-            <label className={labelCls}>Customer</label>
-            <input
-              type="text"
-              placeholder="Search customer…"
-              value={filters.customerName}
-              onChange={(e) => handleFilterChange('customerName', e.target.value)}
-              className={fieldCls}
-            />
-          </div>
-
-          <div className="min-w-0">
-            <label className={labelCls}>Line</label>
-            <input
-              type="text"
-              placeholder="Search line…"
-              value={filters.lineName}
-              onChange={(e) => handleFilterChange('lineName', e.target.value)}
-              className={fieldCls}
-            />
-          </div>
-
-          <div className="min-w-0">
-            <DatePicker
-              label="Date From"
-              value={filters.dateFrom}
-              onChange={(value) => handleFilterChange('dateFrom', value)}
-              valueFormat="iso"
-              compact
-            />
-          </div>
-
-          <div className="min-w-0">
-            <DatePicker
-              label="Date To"
-              value={filters.dateTo}
-              onChange={(value) => handleFilterChange('dateTo', value)}
-              valueFormat="iso"
-              compact
-            />
-          </div>
-
-          <div className="min-w-0">
-            <label className={labelCls}>Rate Type</label>
-            <select
-              value={filters.rateType}
-              onChange={(e) => handleFilterChange('rateType', e.target.value)}
-              className={fieldCls}
-            >
-              <option value="">All types</option>
-              <option value="SPOT">Spot</option>
-              <option value="MARKET">Market</option>
-              <option value="CONTRACT">Contract</option>
-            </select>
-          </div>
-
-          <div className="min-w-0">
-            <label className={labelCls}>Status</label>
-            <select
-              value={filters.status}
-              onChange={(e) => handleFilterChange('status', e.target.value)}
-              className={fieldCls}
-            >
-              <option value="">All statuses</option>
-              <option value="PENDING">Pending</option>
-              <option value="CLOSED">Closed</option>
-              <option value="REJECTED">Rejected</option>
-            </select>
-          </div>
-        </div>
-      </div>
+      <ShipmentFilters
+        report="Quotation"
+        dateLabel="Quotation"
+        placeholder="Quotation no., customer or line"
+        selectors={quotationSelectors}
+        rows={quotations}
+        filters={filters}
+        onChange={handleFilterChange}
+        onClear={handleClearFilters}
+      />
 
       {/* Results summary */}
       <div className="flex items-center justify-between text-sm text-slate-600">
@@ -501,33 +419,28 @@ export default function QuotationReport() {
       {/* Table */}
       <Table
         columns={[
-          { key: 'id', label: <SortHeader label="Quotation No" field="id" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (_, q) => <span className="font-semibold text-slate-900">{q.quotation_number || `Q${q.id}`}</span> },
-          { key: 'date', label: <SortHeader label="Date" field="date" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (value) => new Date(value).toLocaleDateString() },
+          { key: 'id', label: <SortHeader label="Quotation No" field="id" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (_, q) => <span className="font-semibold text-slate-900">{getNumber(q)}</span> },
+          { key: 'date', label: <SortHeader label="Date" field="date" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (value) => formatDate(value) || '-' },
           { key: 'customer', label: <SortHeader label="Customer" field="customer" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (_, q) => getRelationName(q, 'customer_detail', 'customer') || '-' },
           { key: 'line', label: <SortHeader label="Line" field="line" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, render: (_, q) => getLineName(q) || '-' },
-          { key: 'route', label: 'Route', render: (_, q) => `${q.destination_from_detail?.name || q.destination_from?.name || '-'} → ${q.destination_to_detail?.name || q.destination_to?.name || '-'}` },
+          { key: 'route', label: 'Route', render: (_, q) => getRoute(q) },
           { key: 'rate_type', label: 'Rate Type', render: (value) => <span className="inline-flex rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">{value}</span> },
           { key: 'total', label: <SortHeader label="Total" field="total" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, className: 'text-right', render: (_, q) => <span className="font-semibold tabular-nums text-slate-900">{formatMoney((q.details || []).reduce((sum, d) => sum + parseFloat(d.total || 0), 0))}</span> },
           { key: 'items', label: 'Items', className: 'text-center', render: (_, q) => (q.details || []).length },
-          { key: 'status', label: 'Status', className: 'text-center', render: (_, q) => (
+          { key: 'status', label: 'Status', className: 'text-center', render: (_, q) => q.status === 'PENDING' ? (
             <select
-              value={q.status || 'PENDING'}
-              onChange={(e) => handleStatusChange(q.id, e.target.value)}
+              value={q.status}
+              onChange={(e) => handleStatusChange(q, e.target.value)}
               disabled={updating === q.id}
-              className={`rounded border px-2 py-1 text-xs font-semibold cursor-pointer ${
+              className={`rounded-full border px-2 py-1 text-xs font-semibold cursor-pointer ${getStatusColor(q.status)} ${
                 updating === q.id ? 'opacity-50 cursor-not-allowed' : ''
-              } ${
-                (q.status || 'PENDING') === 'PENDING'
-                  ? 'bg-yellow-100 text-yellow-700 border-yellow-300'
-                  : (q.status || 'PENDING') === 'CLOSED'
-                  ? 'bg-green-100 text-green-700 border-green-300'
-                  : 'bg-red-100 text-red-700 border-red-300'
               }`}
             >
-              <option value="PENDING">PENDING</option>
-              <option value="CLOSED">CLOSED</option>
-              <option value="REJECTED">REJECTED</option>
+              <option value="PENDING">Pending</option>
+              <option value="REJECTED">Rejected</option>
             </select>
+          ) : (
+            <StatusBadge status={q.status} size="sm" />
           ) },
           { key: 'remarks', label: 'Remarks', render: (_, q) => (
             <input
@@ -542,14 +455,14 @@ export default function QuotationReport() {
               }}
               onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }}
               placeholder="Enter remarks..."
-              disabled={updating === q.id}
+              disabled={updating === q.id || q.status !== 'PENDING'}
               className={`w-full max-w-xs rounded border border-slate-300 px-2 py-1 text-xs focus:border-tide focus:outline-none focus:ring-2 focus:ring-tide/25 ${
-                updating === q.id ? 'opacity-50 cursor-not-allowed' : ''
+                updating === q.id || q.status !== 'PENDING' ? 'opacity-50 cursor-not-allowed' : ''
               }`}
             />
           ) },
           { key: 'actions', label: 'Actions', className: 'text-center', render: (_, q) => (
-            <button onClick={() => { setPreviewQuote(q); setShowPreview(true); }} title="View details" className={btnIcon}>
+            <button onClick={() => setPreviewQuote(q)} title="View details" className={btnIcon}>
               <Eye size={16} />
             </button>
           ) },
@@ -565,7 +478,7 @@ export default function QuotationReport() {
 
       {totalPages > 1 && (
         <Pagination
-          currentPage={currentPage}
+          currentPage={visiblePage}
           totalPages={totalPages}
           pageSize={itemsPerPage}
           total={filteredData.length}
@@ -574,146 +487,51 @@ export default function QuotationReport() {
         />
       )}
 
-      {/* Preview Modal */}
-      {showPreview && previewQuote && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-md bg-white shadow-xl">
-            {/* Modal header */}
-            <div className="sticky top-0 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
-              <h2 className="text-lg font-bold text-slate-900">
-                Quotation {previewQuote.quotation_number || `Q${previewQuote.id}`}
-              </h2>
-              <button
-                onClick={() => setShowPreview(false)}
-                className="text-slate-500 hover:text-slate-700"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            {/* Modal body */}
-            <div className="space-y-6 px-6 py-4">
-              {/* Summary */}
-              <div className="grid gap-4 md:grid-cols-2">
-                <div>
-                  <p className="text-xs font-semibold text-slate-500 uppercase">Customer</p>
-                  <p className="mt-0.5 text-sm font-medium text-slate-900">
-                    {previewQuote.customer_detail?.name || previewQuote.customer?.name || '-'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-slate-500 uppercase">Date</p>
-                  <p className="mt-0.5 text-sm font-medium text-slate-900">
-                    {new Date(previewQuote.date).toLocaleDateString()}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-slate-500 uppercase">Line</p>
-                  <p className="mt-0.5 text-sm font-medium text-slate-900">
-                    {getLineName(previewQuote) || '-'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-slate-500 uppercase">Rate Type</p>
-                  <p className="mt-0.5 text-sm font-medium text-slate-900">
-                    {previewQuote.rate_type}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-slate-500 uppercase">Route</p>
-                  <p className="mt-0.5 text-sm font-medium text-slate-900">
-                    {previewQuote.destination_from_detail?.name || previewQuote.destination_from?.name || '-'} → {previewQuote.destination_to_detail?.name || previewQuote.destination_to?.name || '-'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-slate-500 uppercase">Items</p>
-                  <p className="mt-0.5 text-sm font-medium text-slate-900">
-                    {(previewQuote.details || []).length}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-slate-500 uppercase">Created By</p>
-                  <p className="mt-0.5 text-sm font-medium text-slate-900">
-                    {previewQuote.created_by || '-'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-slate-500 uppercase">Created At</p>
-                  <p className="mt-0.5 text-sm font-medium text-slate-900">
-                    {fmtDateTime(previewQuote.created_at)}
-                  </p>
-                </div>
-              </div>
-
-              {/* Remarks */}
-              <div>
-                <p className="text-xs font-semibold text-slate-500 uppercase">Remarks</p>
-                <p className="mt-0.5 text-sm text-slate-700 whitespace-pre-wrap">
-                  {previewQuote.remarks || '-'}
-                </p>
-              </div>
-
-              {/* Line items */}
-              <div>
-                <h3 className="mb-3 font-bold text-slate-900">Line Items</h3>
-                <Table
-                  columns={[
-                    { key: 'particulars', label: 'Particulars', render: (_, item) => item.billing_item_detail?.name || item.billing_item?.name || '-' },
-                    { key: 'quantity', label: 'Qty', className: 'text-right', render: (value) => parseFloat(value).toFixed(2) },
-                    { key: 'rate', label: 'Rate', className: 'text-right', render: (value) => formatMoney(parseFloat(value)) },
-                    { key: 'total', label: 'Total', className: 'text-right', render: (value) => <span className="font-semibold text-slate-900">{formatMoney(parseFloat(value))}</span> },
-                  ]}
-                  data={previewQuote.details || []}
-                  searchable={false}
-                  sortable={false}
-                  paginated={false}
-                  maxHeight={null}
-                  containerClassName="rounded-md"
-                />
-              </div>
-
-              {/* Totals */}
-              <div className="rounded-lg bg-slate-50 p-4">
-                <div className="flex justify-between text-sm">
-                  <span className="text-slate-600">Subtotal</span>
-                  <span className="font-semibold text-slate-900">
-                    {formatMoney(
-                      (previewQuote.details || []).reduce(
-                        (sum, d) => sum + parseFloat(d.quantity) * parseFloat(d.rate),
-                        0
-                      )
-                    )}
-                  </span>
-                </div>
-                {/* Total Tax - COMMENTED OUT
-                <div className="mt-2 flex justify-between text-sm">
-                  <span className="text-slate-600">Total Tax</span>
-                  <span className="font-semibold text-slate-900">
-                    {formatMoney(
-                      (previewQuote.details || []).reduce((sum, d) => sum + parseFloat(d.vat_amount || 0), 0)
-                    )}
-                  </span>
-                </div>
-                */}
-                <div className="mt-3 border-t border-slate-200 pt-3 flex justify-between text-base">
-                  <span className="font-bold text-slate-900">Total Amount</span>
-                  <span className="font-bold text-tide text-lg">
-                    {formatMoney(
-                      (previewQuote.details || []).reduce((sum, d) => sum + parseFloat(d.total || 0), 0)
-                    )}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Modal footer */}
-            <div className="border-t border-slate-200 bg-slate-50 px-6 py-3 flex gap-2">
-              <button onClick={() => setShowPreview(false)} className={btnSecondary}>
-                Close
-              </button>
-            </div>
+      {previewQuote && (
+        <ReportPreview
+          icon={FileText}
+          title={`Quotation ${getNumber(previewQuote)}`}
+          onClose={() => setPreviewQuote(null)}
+          total={formatMoney(previewQuote.details.reduce((sum, item) => sum + Number(item.total || 0), 0))}
+          summary={[
+            ['Quotation date', formatDate(previewQuote.date)], ['Valid till', formatDate(previewQuote.validity_date)],
+            ['Customer', getCustomer(previewQuote)], ['Status', <StatusBadge status={previewQuote.status || 'PENDING'} size="sm" />],
+          ]}
+          customer={previewQuote.customer_detail || previewQuote.customer}
+          shipment={[
+            ['Line', getLineName(previewQuote)], ['Port of Loading', getFrom(previewQuote)],
+            ['Port of Discharge', getTo(previewQuote)], ['Rate Type', previewQuote.rate_type],
+            ['Goods Type', previewQuote.goods_type], ['Items', previewQuote.details.length],
+            ['Created By', previewQuote.created_by], ['Created At', fmtDateTime(previewQuote.created_at)],
+          ]}
+        >
+          <div>
+            <p className="text-[11px] leading-4 text-slate-600">Remarks</p>
+            <p className="whitespace-pre-wrap break-words text-xs font-medium text-slate-900">{previewQuote.remarks || '-'}</p>
           </div>
-        </div>
+          <section>
+            <SectionHeading icon={ListChecks} className="mb-2">Line items</SectionHeading>
+            <Table
+              columns={[
+                { key: 'particulars', label: 'Particulars', render: (_, item) => item.billing_item_detail?.name || item.billing_item?.name || '-' },
+                { key: 'quantity', label: 'Qty', className: 'text-right', render: (value) => parseFloat(value).toFixed(2) },
+                { key: 'rate', label: 'Rate', className: 'text-right', render: (value) => formatMoney(parseFloat(value)) },
+                { key: 'total', label: 'Total', className: 'text-right', render: (value) => <span className="font-semibold text-slate-900">{formatMoney(parseFloat(value))}</span> },
+              ]}
+              data={previewQuote.details || []}
+              searchable={false}
+              sortable={false}
+              paginated={false}
+              maxHeight={null}
+            />
+            <div className="mt-2 flex justify-between text-sm">
+              <span className="text-slate-600">Subtotal</span>
+              <span className="font-semibold tabular-nums">
+                {formatMoney(previewQuote.details.reduce((sum, item) => sum + Number(item.quantity) * Number(item.rate), 0))}
+              </span>
+            </div>
+          </section>
+        </ReportPreview>
       )}
     </div>
   );

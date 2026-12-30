@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Database, Wrench, Trash2 } from "lucide-react";
 import PageHeader from "../../../shared/PageHeader";
 import { apiFetch } from "../../../shared/api";
+import { extractErrorMessage } from "../../../utils/errorFormatter";
 import { useToast } from "../../../context/useToast.js";
 import {
   Button,
@@ -13,6 +14,8 @@ import { PAGE_WIDTH_CLASS } from "../../../utils/uiStyles";
 
 const AVAILABLE_TABLES = [
   { id: "quotations", label: "Quotations", category: "Transactions", note: "Cascade deletes line items" },
+  { id: "bookings", label: "Bookings", category: "Transactions", note: "Also clears invoices before bookings" },
+  { id: "invoices", label: "Invoices", category: "Transactions" },
   { id: "customers", label: "Customers", category: "Masters" },
   { id: "lines", label: "Lines", category: "Masters" },
   { id: "ports", label: "Ports", category: "Masters" },
@@ -66,15 +69,15 @@ export default function ClearDataPage() {
       });
 
       if (response.total_deleted !== undefined) {
-        const count = selectedTables.length;
+        const count = Object.keys(response.summary || {}).length || selectedTables.length;
         showToast(`${response.total_deleted} records deleted from ${count} table(s)`, 'success');
         setSelectedTables([]);
       } else {
-        showToast('Failed to clear data', 'error');
+        showToast('Failed to clear data: the server did not confirm that records were deleted', 'error');
       }
     } catch (err) {
       console.error("Clear data error:", err);
-      showToast(err.message || "Error clearing data", 'error');
+      showToast(`Error clearing data: ${extractErrorMessage(err)}`, 'error');
     } finally {
       setLoading(false);
       setConfirmStep(0);
@@ -93,13 +96,13 @@ export default function ClearDataPage() {
   const selectedLabels = selectedTables
     .map((id) => AVAILABLE_TABLES.find((t) => t.id === id)?.label)
     .filter(Boolean);
-  const cascadeNote = selectedTables.includes("quotations")
-    ? " Clearing Quotations also deletes its line items."
-    : "";
+  const cascadeNotes = [];
+  if (selectedTables.includes("quotations")) cascadeNotes.push(" Clearing Quotations also deletes its line items.");
+  if (selectedTables.includes("bookings")) cascadeNotes.push(" Clearing Bookings also clears Invoices first.");
 
   return (
     <div className={PAGE_WIDTH_CLASS}>
-      <PageHeader
+      <PageHeader icon={Wrench}
         title="Clear Data"
         description="Select which tables to truncate"
       />
@@ -108,7 +111,7 @@ export default function ClearDataPage() {
 
       <Card
         className="mt-4"
-        title="Select tables to clear"
+        icon={Database} title="Select tables to clear"
         subtitle={`${selectedTables.length} of ${AVAILABLE_TABLES.length} selected`}
         headerAction={
           <div className="flex items-center gap-1">
@@ -177,7 +180,7 @@ export default function ClearDataPage() {
         isOpen={confirmStep === 1}
         type="danger"
         title={`Clear ${selectedTables.length} table(s)?`}
-        message={`You are about to delete all records from: ${selectedLabels.join(", ")}.${cascadeNote}`}
+        message={`You are about to delete all records from: ${selectedLabels.join(", ")}.${cascadeNotes.join("")}`}
         confirmText="Yes, clear selected"
         cancelText="Cancel"
         onConfirm={() => setConfirmStep(2)}

@@ -1,3 +1,5 @@
+import { extractErrorMessage } from "../../utils/errorFormatter";
+
 const API_URL = import.meta.env.VITE_API_URL;
 
 async function post(path, body) {
@@ -22,9 +24,22 @@ async function post(path, body) {
       body: JSON.stringify(body),
     });
 
-    const data = await res.json().catch(() => ({}));
+    const responseText = await res.text();
+    let data = {};
+    if (responseText) {
+      try {
+        data = JSON.parse(responseText);
+      } catch {
+        data = responseText;
+      }
+    }
     if (!res.ok) {
-      throw new Error(data.detail || data.message || "Request failed.");
+      const message = extractErrorMessage(data);
+      throw new Error(
+        message === "An error occurred"
+          ? `Request failed (${res.status}${res.statusText ? `: ${res.statusText}` : ""}).`
+          : message
+      );
     }
     return data;
   } finally {

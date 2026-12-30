@@ -1,5 +1,6 @@
+import SectionHeading from "../../shared/SectionHeading";
 import { useState } from 'react';
-import { FileText, BarChart3, ChevronRight } from 'lucide-react';
+import { FileText, BarChart3, ChevronRight, Clock } from 'lucide-react';
 import QuotationReport from './quotation/index';
 import { Button } from '../../components';
 import PageHeader from '../../shared/PageHeader';
@@ -34,7 +35,7 @@ export default function ReportsPage() {
 
   return (
     <div className={PAGE_WIDTH_CLASS}>
-      <PageHeader title="Reports" description="Select a report to view detailed analytics and data" />
+      <PageHeader icon={BarChart3} title="Reports" description="Select a report to view detailed analytics and data" />
 
       {/* Reports Grid */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -44,7 +45,7 @@ export default function ReportsPage() {
             <button
               key={report.id}
               onClick={() => setSelectedReport(report.id)}
-              className="group relative overflow-hidden rounded-md border border-slate-200 bg-white p-6 shadow-sm transition-all hover:shadow-md hover:border-tide"
+              className="group relative overflow-hidden ui-panel p-6 transition-all hover:shadow-md hover:border-tide"
             >
               {/* Background accent */}
               <div className="absolute inset-0 bg-gradient-to-br from-tide/5 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
@@ -81,7 +82,7 @@ export default function ReportsPage() {
 
       {/* Future Reports Section */}
       <div className="mt-12">
-        <h2 className="text-lg font-semibold text-slate-900 mb-4">Coming Soon</h2>
+        <SectionHeading icon={Clock} className="mb-4">Coming soon</SectionHeading>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {[
             { label: 'Booking Report', description: 'Booking status and tracking' },
@@ -97,7 +98,7 @@ export default function ReportsPage() {
               </div>
               <h3 className="text-lg font-semibold text-slate-600 mb-1">{item.label}</h3>
               <p className="text-sm text-slate-500">{item.description}</p>
-              <p className="text-xs text-slate-400 mt-3">🔄 Coming soon</p>
+              <p className="mt-3 flex items-center gap-1 text-xs text-slate-500"><Clock size={14} /> Coming soon</p>
             </div>
           ))}
         </div>

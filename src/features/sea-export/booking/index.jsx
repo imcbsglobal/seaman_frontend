@@ -1,6 +1,9 @@
+import { CustomerDetails } from "../DetailFields";
+import SectionHeading from "../../../shared/SectionHeading";
 import { useRef, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button, DatePicker, Table } from "../../../components";
+import { useAuth } from "../../auth/AuthContext";
+import { Button, DatePicker, StatusBadge, Table } from "../../../components";
 import SearchableDropdown from "../../../components/common/SearchableDropdown";
 import RequiredLabel from "../../../components/common/RequiredLabel";
 import PageHeader from "../../../shared/PageHeader";
@@ -9,11 +12,17 @@ import { useToast } from "../../../context/useToast";
 import { extractErrorMessage } from "../../../utils/errorFormatter";
 import {
   FIELD_CONTROL_CLASS,
+  COMPACT_FIELD_CLASS,
+  COMPACT_LABEL_CLASS,
   PAGE_WIDTH_CLASS,
 } from "../../../utils/uiStyles";
 import {
+  Contact, Ship, Container, Package, FileText, Receipt,
+  Briefcase,
   Pencil,
   RefreshCw,
+  ChevronUp,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Plus,
@@ -38,6 +47,7 @@ import {
   fetchCargoSizes,
   fetchVessels,
   fetchUsers,
+  fetchCustomers,
   fetchUnits,
   fetchBillingItems,
   fetchQuotations,
@@ -45,7 +55,7 @@ import {
 } from "./bookingApi";
 
 const tabs = [
-  ["bl", "BL"], ["containers", "Containers"], ["charges", "Charges"],
+  ["bl", "BL", FileText], ["containers", "Containers", Container], ["charges", "Charges", Receipt],
 ];
 
 const asList = (data) => (Array.isArray(data) ? data : data?.results || []);
@@ -99,9 +109,9 @@ const marksFrom = (containers) =>
 
 /* ---------- shared styles ---------- */
 
-const inputClass = `${FIELD_CONTROL_CLASS} !h-8 !px-2 !py-1 !text-xs`;
-const labelClass = "text-[11px] font-medium leading-4 text-slate-600";
-const cardClass = "rounded-lg border border-slate-200 bg-white shadow-sm";
+const inputClass = COMPACT_FIELD_CLASS;
+const labelClass = COMPACT_LABEL_CLASS;
+const cardClass = "ui-panel";
 // makes DatePicker match the other fields
 const dateClass =
   "lg:col-span-2 [&_label]:!text-[11px] [&_label]:!font-medium [&_label]:!leading-4 [&_label]:!text-slate-600 [&_input]:!h-8 [&_input]:!text-xs";
@@ -143,7 +153,7 @@ function Select({ label, span, value, onChange, options = [], placeholder = "Sel
         value={value || ""}
         onChange={(e) => onChange?.(e.target.value ? parseInt(e.target.value) : "")}
         disabled={disabled}
-        className={`${inputClass} !p-0 !px-2 cursor-pointer ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
+        className={`${inputClass} !p-0 !px-2 cursor-pointer ${value ? "disabled:!bg-white disabled:!text-ink disabled:opacity-100 disabled:[-webkit-text-fill-color:currentColor]" : "disabled:opacity-50"}`}
       >
         <option value="">{placeholder}</option>
         {options.map((opt) => (
@@ -186,15 +196,36 @@ function Btn({ icon: Icon, children, onClick, disabled, tone = "default", title,
 
 /* ---------- page ---------- */
 
+function BookingUser({ value, users, login, onChange }) {
+  return (
+    <Field label="User" required>
+      <select
+        className={`${inputClass} !p-0 !px-2 cursor-pointer`}
+        value={value || ""}
+        onChange={(event) => onChange(event.target.value ? Number(event.target.value) : "")}
+      >
+        <option value="">{login || "Select user..."}</option>
+        {users.map((entry) => (
+          <option key={entry.id} value={entry.id}>
+            {entry.username || `${entry.code} - ${entry.name}`}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
 export default function SeaExportPage() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const formatMoney = useCurrencyFormatter();
-  const { showToast } = useToast();
+  const { showToast, confirmToast } = useToast();
   const saved = useRef({ job: null, bls: [emptyBl] });
 
   const [job, setJob] = useState(makeEmptyJob);
   const [bls, setBls] = useState([emptyBl]);
   const [idx, setIdx] = useState(0);
+  const [headerOpen, setHeaderOpen] = useState(true);
   const [tab, setTab] = useState("bl");
   const [dirty, setDirty] = useState(false);
   const [cSel, setCSel] = useState(0); // selected container row
@@ -210,6 +241,7 @@ export default function SeaExportPage() {
   const [goodsShown, setGoodsShown] = useState(1); // rows on screen in Description of goods
   const [focusRow, setFocusRow] = useState(null); // { section, i }: row to scroll to / focus after "+"
 
+  const [initializing, setInitializing] = useState(true);
   const [loading, setLoading] = useState(false);
 
   // Edit mode: the saved bookings (oldest → newest) and which one is on screen
@@ -222,13 +254,34 @@ export default function SeaExportPage() {
   const [ports, setPorts] = useState([]);
   const [cargoSizes, setCargoSizes] = useState([]);
   const [vessels, setVessels] = useState([]);
+  const [customers, setCustomers] = useState([]);
   const [users, setUsers] = useState([]);
+  const login = user?.username?.trim();
+  const loginUser = !job.bookingId && login && users.find((entry) =>
+    entry.username?.trim().toLowerCase() === login.toLowerCase()
+  );
+  const bookingUserId = job.user || loginUser?.id || "";
   const [units, setUnits] = useState([]);
   const [billingItems, setBillingItems] = useState([]);
   const [quotations, setQuotations] = useState([]);
 
   const bl = bls[idx];
-  // Auto totals from the goods rows
+  const selectedCustomer = customers.find(
+    (customer) => String(customer.id) === String(job.customer)
+  );
+  // Charge references survive save/reload and individual charge deletions.
+  const selectedNumbers = [...new Set(bls.flatMap((bill) =>
+    bill.charges.map((row) => row.quotation_number).filter(Boolean)
+  ))];
+  const canAddQuotation = (q) =>
+    q.status === "PENDING" && q.customer && q.quotation_number &&
+    (!job.customer || String(q.customer) === String(job.customer)) &&
+    !selectedNumbers.includes(q.quotation_number);
+  const quotationOptions = quotations.filter(canAddQuotation).map((q) => ({
+    id: q.id,
+    name: `${q.quotation_number} - ${q.customer_detail?.name || q.customer}`,
+  }));
+
   const totalPkg = sumLines(bl.packages, 0);
   const totalWt = sumLines(bl.weight, 3);
   const totalVol = sumLines(bl.volume, 3);
@@ -242,8 +295,7 @@ export default function SeaExportPage() {
   };
 
   useEffect(() => {
-    loadMasterData();
-    loadNextJobNo();
+    Promise.allSettled([loadMasterData(), loadNextJobNo()]).then(() => setInitializing(false));
   }, []);
 
   async function loadNextJobNo() {
@@ -252,26 +304,24 @@ export default function SeaExportPage() {
       setJob((j) => ({ ...j, jobNo: res.job_number }));
     } catch (err) {
       console.error("Failed to load next job number:", err);
+      showToast(`Failed to load next booking number: ${extractErrorMessage(err)}`, 'error');
     }
   }
 
   async function loadMasterData() {
-    try {
-      const [l, p, cs, v, u, un, bi, q] = await Promise.all([
-        fetchLines(), fetchPorts(), fetchCargoSizes(), fetchVessels(), fetchUsers(), fetchUnits(), fetchBillingItems(), fetchQuotations(),
-      ]);
-      setLines(l);
-      setPorts(p);
-      setCargoSizes(cs);
-      setVessels(v);
-      setUsers(u);
-      setUnits(un);
-      setBillingItems(bi);
-      setQuotations(q);
-    } catch (err) {
-      console.error("Failed to load master data:", err);
-      showToast(`Failed to load master data: ${err.message}`, 'error');
-    }
+    const results = await Promise.allSettled([
+      fetchLines().then(setLines),
+      fetchPorts().then(setPorts),
+      fetchCargoSizes().then(setCargoSizes),
+      fetchVessels().then(setVessels),
+      fetchCustomers().then(setCustomers),
+      fetchUsers().then(setUsers),
+      fetchUnits().then(setUnits),
+      fetchBillingItems().then(setBillingItems),
+      fetchQuotations().then(setQuotations),
+    ]);
+    const failure = results.find(result => result.status === "rejected");
+    if (failure) showToast(`Failed to load master data: ${extractErrorMessage(failure.reason)}`, "error");
   }
 
   // Put a booking (as returned by the API) onto the screen
@@ -293,9 +343,18 @@ export default function SeaExportPage() {
     saved.current = { job: j, bls: b };
   }
 
-  function refreshPage() {
-    if (dirty && !window.confirm("Discard the changes on this screen?")) return;
+  function resetJobHeader() {
+    setHeaderOpen(true);
     setJob(makeEmptyJob());
+    setVesselOther("");
+    setLineOther("");
+    setShowVesselInput(false);
+    setShowLineInput(false);
+  }
+
+  async function refreshPage() {
+    if (dirty && !(await confirmToast("Discard the changes on this screen?", "Discard"))) return;
+    resetJobHeader();
     setBls([emptyBl]);
     setIdx(0);
     setCSel(0);
@@ -310,14 +369,28 @@ export default function SeaExportPage() {
   }
 
   async function saveJob() {
+    const hasMissingChargeQuantity = bls.some((bill) =>
+      (bill.charges || []).some((charge) =>
+        (charge.charge || charge.narration || charge.rate) && String(charge.qty ?? "") === ""
+      )
+    );
+    if (hasMissingChargeQuantity) {
+      return showToast("Enter a quantity for each charge", "error");
+    }
+
     try {
       setLoading(true);
-      const payload = mapFormToApi(job, bls, vesselOther, lineOther);
-      console.log("Booking payload being sent:", JSON.stringify(payload, null, 2));
+      const payload = mapFormToApi({ ...job, user: bookingUserId }, bls, vesselOther, lineOther);
       const isUpdate = !!job.bookingId;
       const result = isUpdate
         ? await updateBooking(job.bookingId, payload)
         : await createBooking(payload);
+      fetchQuotations()
+        .then(setQuotations)
+        .catch((refreshError) => {
+          console.error("Failed to refresh quotations after booking save:", refreshError);
+          showToast(`Booking saved, but quotations could not be refreshed: ${extractErrorMessage(refreshError)}`, 'error');
+        });
       applyBooking(result);
       if (isUpdate && bookingIdx >= 0) {
         setBookings((list) => list.map((b, i) => (i === bookingIdx ? result : b)));
@@ -325,7 +398,7 @@ export default function SeaExportPage() {
       } else {
         // After creating a new booking, clear the form for next entry
         showToast("Booking created successfully", 'success');
-        setJob(makeEmptyJob());  // This sets booking_number to ""
+        resetJobHeader();
         setBls([emptyBl]);
         setIdx(0);
         setCSel(0);
@@ -334,10 +407,6 @@ export default function SeaExportPage() {
         setGoodsShown(1);
         setBookingIdx(-1);
         setDirty(false);
-        setVesselOther("");
-        setLineOther("");
-        setShowVesselInput(false);
-        setShowLineInput(false);
         loadNextJobNo();
       }
     } catch (err) {
@@ -355,7 +424,7 @@ export default function SeaExportPage() {
 
   // Edit: load the saved bookings and open the latest one
   async function editJob() {
-    if (dirty && !window.confirm("Discard the changes on this screen?")) return;
+    if (dirty && !(await confirmToast("Discard the changes on this screen?", "Discard"))) return;
     try {
       setLoading(true);
       const list = asList(await fetchBookings()).slice().reverse(); // oldest → newest
@@ -374,15 +443,15 @@ export default function SeaExportPage() {
   }
 
   // < and > buttons
-  function goTo(index) {
+  async function goTo(index) {
     if (index < 0 || index >= bookings.length) return;
-    if (dirty && !window.confirm("Discard the changes on this screen?")) return;
+    if (dirty && !(await confirmToast("Discard the changes on this screen?", "Discard"))) return;
     showBooking(bookings, index);
   }
 
   async function deleteJob() {
     if (!job.bookingId) return;
-    if (!window.confirm(`Delete job ${job.jobNo}?`)) return;
+    if (!(await confirmToast(`Delete job ${job.jobNo}?`, "Delete"))) return;
     try {
       setLoading(true);
       await deleteBooking(job.bookingId);
@@ -393,7 +462,7 @@ export default function SeaExportPage() {
       } else {
         // nothing left: back to a blank new job
         setBookingIdx(-1);
-        setJob(makeEmptyJob());
+        resetJobHeader();
         setBls([emptyBl]);
         setIdx(0);
         setCSel(0);
@@ -420,8 +489,8 @@ export default function SeaExportPage() {
     setDirty(false);
   }
 
-  function deleteBl() {
-    if (!window.confirm(`Delete BL ${bl.blNo || "#" + (idx + 1)}?`)) return;
+  async function deleteBl() {
+    if (!(await confirmToast(`Delete BL ${bl.blNo || "#" + (idx + 1)}?`, "Delete"))) return;
     setBls((list) => (list.length === 1 ? [emptyBl] : list.filter((_, i) => i !== idx)));
     setIdx((i) => Math.max(0, i - (bls.length > 1 ? 1 : 0)));
     setDirty(true);
@@ -554,7 +623,7 @@ export default function SeaExportPage() {
   }
 
   /* charge actions (charges live on the current BL) */
-  const newChargeRow = () => ({ charge: "", narration: "", qty: "1", rate: "", quotation_number: "" });
+  const newChargeRow = () => ({ charge: "", narration: "", qty: "", rate: "", quotation_number: "" });
   const chargeRows = bl.charges || [];
   const rowTotal = (c) => (parseFloat(c.qty) || 0) * (parseFloat(c.rate) || 0);
   const chargesTotal = chargeRows.reduce((sum, c) => sum + rowTotal(c), 0);
@@ -597,55 +666,81 @@ export default function SeaExportPage() {
     setDirty(true);
   }
 
-  // Handle quotation selection: fetch quotation details and populate charges
-  async function handleFetchQuotationCharges(quotationId) {
-    if (!quotationId) {
-      showToast("Please select a quotation", "error");
-      return;
-    }
+  function applyQuotationHeader(q) {
+    const manualLine = q.line ? "" : q.line_name || "";
+    setLineOther(manualLine);
+    setShowLineInput(Boolean(manualLine));
+    setJob((current) => ({
+      ...current,
+      customer: q.customer,
+      line: q.line || "",
+      lineOther: manualLine,
+      portLoad: q.destination_from,
+      portDisch: q.destination_to,
+    }));
+  }
 
+  async function addQuotation(id) {
+    if (!id || loading) return;
     try {
       setLoading(true);
-      const quotation = await fetchQuotationDetail(quotationId);
-      
-      if (!quotation.details || quotation.details.length === 0) {
-        showToast("Selected quotation has no line items", "warning");
-        setLoading(false);
+      const q = await fetchQuotationDetail(id);
+      if (!canAddQuotation(q)) {
+        showToast("Choose an unused pending quotation for the same customer.", "error");
         return;
       }
-
-      // Transform quotation details to charges format
-      const newCharges = quotation.details.map((detail, idx) => {
-        const charge = {
-          charge: detail.billing_item_detail?.code || "",
-          narration: detail.billing_item_detail?.name || "",
-          qty: String(detail.quantity || ""),
-          rate: String(detail.rate || ""),
-          quotation_number: String(quotation.quotation_number || ""),
-        };
-        console.log(`Charge ${idx}:`, charge);
-        return charge;
-      });
-
-      console.log("Full quotation data:", quotation);
-      console.log("Transformed charges:", newCharges);
-
-      // ADD charges to ALL BLs (append, not replace)
-      setBls((list) =>
-        list.map((b) => ({ 
-          ...b, 
-          charges: [...(b.charges || []), ...newCharges] 
-        }))
+      if (!q.details?.length) {
+        showToast("Selected quotation has no line items", "warning");
+        return;
+      }
+      const charges = q.details.map((detail) => ({
+        charge: detail.billing_item_detail?.code || "",
+        narration: detail.billing_item_detail?.name || "",
+        qty: String(detail.quantity ?? ""),
+        rate: String(detail.rate ?? ""),
+        quotation_number: q.quotation_number,
+      }));
+      const routeDiffers = selectedNumbers.length > 0 && (
+        (q.line || q.line_name) !== (job.line || lineOther) ||
+        q.destination_from !== job.portLoad || q.destination_to !== job.portDisch
       );
-
+      if (!selectedNumbers.length) applyQuotationHeader(q);
+      if (routeDiffers) {
+        showToast("Charges added. The quotation has a different line or route. The booking line and ports were kept.", "warning");
+      } else {
+        showToast(`Quotation ${q.quotation_number} added`, "success");
+      }
+      setBls((list) => list.map((bill) => ({
+        ...bill,
+        charges: [
+          ...bill.charges.filter((row) =>
+            row.charge || row.narration || row.rate || row.quotation_number ||
+            (row.qty !== "" && row.qty !== "1")
+          ),
+          ...charges,
+        ],
+      })));
       setDirty(true);
-      showToast(`Quotation ${quotation.quotation_number} charges added to all BLs (${newCharges.length} items)`, "success");
     } catch (err) {
-      console.error("Failed to fetch quotation:", err);
-      showToast(`Failed to fetch quotation charges: ${extractErrorMessage(err)}`, "error");
+      showToast(`Failed to fetch quotation: ${extractErrorMessage(err)}`, "error");
     } finally {
       setLoading(false);
     }
+  }
+
+  async function removeQuotation(number) {
+    if (!(await confirmToast(`Remove ${number} and its charges from all BLs?`, "Remove"))) return;
+    setBls((list) => list.map((bill) => ({
+      ...bill,
+      charges: bill.charges.filter((row) => row.quotation_number !== number),
+    })));
+    if (number === selectedNumbers[0]) {
+      const next = quotations.find((q) => q.quotation_number === selectedNumbers[1]);
+      if (next) applyQuotationHeader(next);
+    }
+    setChSel(0);
+    setDirty(true);
+    showToast(`Quotation ${number} removed`, "info");
   }
 
   // Default row: whenever the Charges tab is open and the BL has no rows, add one blank row
@@ -686,239 +781,211 @@ export default function SeaExportPage() {
   const isEdit = editing;
 
   return (
-    <div className={`${PAGE_WIDTH_CLASS} flex h-full min-h-0 flex-col gap-2 overflow-y-auto lg:overflow-hidden`}>
-      <PageHeader
+    <div className={`${PAGE_WIDTH_CLASS} flex h-full min-h-0 flex-col gap-2 overflow-y-auto`}>
+      <PageHeader icon={Briefcase} loading={initializing}
         title={isEdit ? 'Edit Booking' : 'New Booking'}
-        titleClassName="text-lg font-semibold text-ink"
         spacing="none"
         actions={
-          <button
-            onClick={() => { 
-              if (editing) { 
-                setBookingIdx(-1);
-                setJob(makeEmptyJob());
-                setBls([emptyBl]);
-                setIdx(0);
-                setCSel(0);
-                setDirty(false);
-              } else { 
-                navigate('/'); 
-              } 
-            }}
-            disabled={loading}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-200 hover:text-slate-700 disabled:opacity-50 disabled:cursor-not-allowed"
-            aria-label={isEdit ? 'Back to new booking' : 'Close and go to dashboard'}
-            title={isEdit ? 'Back to new booking' : 'Close and go to dashboard'}
-          >
-            <X size={16} />
-          </button>
+          <>
+            <button
+              type="button"
+              aria-controls="booking-header"
+              aria-expanded={headerOpen}
+              onClick={() => setHeaderOpen((open) => !open)}
+              className="flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-ink"
+            >
+              {headerOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+              {headerOpen ? "Hide header" : "Show header"}
+            </button>
+            <button
+              onClick={() => {
+                if (editing) {
+                  setBookingIdx(-1);
+                  resetJobHeader();
+                  setBls([emptyBl]);
+                  setIdx(0);
+                  setCSel(0);
+                  setDirty(false);
+                } else {
+                  navigate('/');
+                }
+              }}
+              disabled={loading}
+              className="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-200 hover:text-slate-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              aria-label={isEdit ? 'Back to new booking' : 'Close and go to dashboard'}
+              title={isEdit ? 'Back to new booking' : 'Close and go to dashboard'}
+            >
+              <X size={16} />
+            </button>
+          </>
         }
       />
 
       {/* Job header */}
-      <section className={`${cardClass} grid grid-cols-2 gap-x-3 gap-y-2 p-3 lg:grid-cols-12`}>
-        <Text label="Job #" span="lg:col-span-2" value={job.jobNo} readOnly />
-
-        <DatePicker
-          label="Date"
-          containerClassName={dateClass}
-          compact
-          value={job.date}
-          valueFormat="iso"
-          onChange={setJobField("date")}
-        />
-
-        <DatePicker
-          label="Date of Sailing"
-          containerClassName={dateClass}
-          compact
-          value={job.sailDate}
-          valueFormat="iso"
-          onChange={setJobField("sailDate")}
-        />
-
-        <div className={`flex flex-col gap-1 lg:col-span-2`}>
-          <label className={`text-[11px] font-medium leading-4 text-slate-600`}>
-            Vessel Name
-            <span className="text-red-600 font-bold"> *</span>
-          </label>
-          {!showVesselInput ? (
-            <select
-              value={job.vessel || ""}
-              onChange={(e) => {
-                const val = e.target.value;
-                if (val === "others") {
-                  setShowVesselInput(true);
-                  setVesselOther(job.vessel || "");
-                } else {
-                  setJobField("vessel")(val ? parseInt(val) : "");
-                  setShowVesselInput(false);
-                }
-              }}
-              className={`${inputClass} !p-0 !px-2 cursor-pointer`}
-            >
-              <option value="">Select vessel...</option>
-              {vessels.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.code} - {v.name}
-                </option>
-              ))}
-              <option value="others">--- Others (Enter manually) ---</option>
-            </select>
-          ) : (
-            <input
-              type="text"
-              value={vesselOther}
-              onChange={(e) => {
-                setVesselOther(e.target.value);
-                setJobField("vessel")(null);  // Keep vessel as null in manual mode
-                setDirty(true);
-              }}
-              onBlur={() => {
-                if (!vesselOther.trim()) {
-                  setShowVesselInput(false);
-                }
-              }}
-              placeholder="Enter vessel name..."
-              autoFocus
-              className={inputClass}
+      <div
+        id="booking-header"
+        className={`${cardClass} ${headerOpen ? "grid" : "hidden"} shrink-0 lg:grid-cols-[minmax(15rem,1fr)_3.5fr]`}
+      >
+        <section className="min-w-0 rounded-t-lg border-b border-slate-200 bg-slate-50 px-4 py-2.5 lg:rounded-l-lg lg:rounded-tr-none lg:border-b-0 lg:border-r">
+          <SectionHeading icon={Contact} className="mb-2">Customer details</SectionHeading>
+          <div className="mb-2">
+            <Select
+              label="Customer"
+              value={job.customer}
+              options={customers}
+              onChange={setJobField("customer")}
+              placeholder="Select customer..."
+              disabled={loading || Boolean(selectedNumbers.length && job.customer)}
             />
-          )}
-        </div>
-
-        <Text label="Voyage No." span="lg:col-span-1" value={job.voyage} onChange={setJobField("voyage")} required />
-
-        <Text label="Master B/L No." span="lg:col-span-2" value={job.masterBl} onChange={setJobField("masterBl")} />
-
-        <Text label="Ref No." span="lg:col-span-1" value={job.refNo} onChange={setJobField("refNo")} />
-
-        <div className={`flex flex-col gap-1 lg:col-span-2`}>
-          <label className={`text-[11px] font-medium leading-4 text-slate-600`}>
-            Line
-            <span className="text-red-600 font-bold"> *</span>
-          </label>
-          {!showLineInput ? (
-            <select
-              value={job.line || ""}
-              onChange={(e) => {
-                const val = e.target.value;
-                if (val === "others") {
-                  setShowLineInput(true);
-                  setLineOther(job.line || "");
-                } else {
-                  setJobField("line")(val ? parseInt(val) : "");
-                  setShowLineInput(false);
-                }
-              }}
-              className={`${inputClass} !p-0 !px-2 cursor-pointer`}
-            >
-              <option value="">Select line...</option>
-              {lines.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.code} - {l.name}
-                </option>
-              ))}
-              <option value="others">--- Others (Enter manually) ---</option>
-            </select>
-          ) : (
-            <input
-              type="text"
-              value={lineOther}
-              onChange={(e) => {
-                setLineOther(e.target.value);
-                setJobField("line")(null);  // Keep line as null in manual mode
-                setDirty(true);
-              }}
-              onBlur={() => {
-                if (!lineOther.trim()) {
-                  setShowLineInput(false);
-                }
-              }}
-              placeholder="Enter line name..."
-              autoFocus
-              className={inputClass}
-            />
-          )}
-        </div>
-
-        <Text
-          label="Via"
-          span="lg:col-span-2"
-          value={job.via || ""}
-          onChange={setJobField("via")}
-          required
-        />
-
-        <Select
-          label="Port of Loading"
-          span="lg:col-span-2"
-          value={job.portLoad}
-          options={ports.map((p) => ({ id: p.id, code: p.code, name: p.name }))}
-          onChange={setJobField("portLoad")}
-          placeholder="Select loading port..."
-          required
-        />
-
-        <Select
-          label="Port of Discharge"
-          span="lg:col-span-2"
-          value={job.portDisch}
-          options={ports.map((p) => ({ id: p.id, code: p.code, name: p.name }))}
-          onChange={setJobField("portDisch")}
-          placeholder="Select discharge port..."
-          required
-        />
-
-        <Select
-          label="User"
-          span="lg:col-span-4"
-          value={job.user}
-          options={users.map((u) => ({ id: u.id, code: u.code, name: u.name }))}
-          onChange={setJobField("user")}
-          placeholder="Select user..."
-          required
-        />
-      </section>
-
-      {/* Tabs + content in one card */}
-      <section className={`${cardClass} flex min-h-0 flex-1 flex-col`}>
-        <div className="flex items-center justify-between border-b border-slate-200 px-3">
-          <div role="tablist" className="flex gap-1">
-          {tabs.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={tab === key}
-              onClick={() => setTab(key)}
-              className={`-mb-px h-10 border-b-2 px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-tide ${
-                tab === key ? "border-tide text-tide" : "border-transparent text-slate-500 hover:text-ink"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
           </div>
+          <CustomerDetails customer={selectedCustomer} />
+        </section>
+        <section className="min-w-0 px-4 py-2.5">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <SectionHeading icon={Ship}>Shipment details</SectionHeading>
+            {editing && <StatusBadge status={job.status || 'pending'} size="sm" />}
+          </div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-3 xl:grid-cols-[1.25fr_1fr_0.9fr_0.9fr_1.2fr_1.2fr]">
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className={labelClass}>Quotation No</span>
+              <SearchableDropdown
+                value=""
+                onChange={addQuotation}
+                options={quotationOptions}
+                placeholder={selectedNumbers.length ? "Add quotation..." : "Select quotation..."}
+                className="text-xs [&_button[aria-haspopup]]:!h-8 [&_button[aria-haspopup]]:!px-2 [&_button[aria-haspopup]]:!bg-red-50 [&_button[aria-haspopup]]:!border-red-200 [&_button[aria-haspopup]]:focus:!border-tide [&_[role=listbox]]:!w-[min(20rem,85vw)]"
+                disabled={loading}
+              />
+            </div>
+            <Text label="Job No" value={job.jobNo} readOnly />
+            <DatePicker label="Date" containerClassName={dateClass.replace("lg:col-span-2 ", "")} compact value={job.date} valueFormat="iso" onChange={setJobField("date")} />
+            <DatePicker label="Date of Sailing" containerClassName={dateClass.replace("lg:col-span-2 ", "")} compact value={job.sailDate} valueFormat="iso" onChange={setJobField("sailDate")} />
 
-          {/* Fetch from Quotation dropdown button */}
-          <SearchableDropdown
-            value=""
-            onChange={(quotationId) => {
-              if (quotationId) handleFetchQuotationCharges(quotationId);
-            }}
-            options={quotations.map(q => ({ 
-              id: q.id, 
-              name: `${q.quotation_number} - ${q.customer_detail?.name || q.customer?.name || 'N/A'}` 
-            }))}
-            placeholder="Fetch Quotation"
-            labelKey="name"
-            valueKey="id"
-            className="text-sm font-medium w-1/2"
-            disabled={loading}
-          />
+            <Field label="Vessel Name" required>
+              {!showVesselInput ? (
+                <select
+                  value={job.vessel || ""}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === "others") {
+                      setShowVesselInput(true);
+                      setVesselOther(job.vessel || "");
+                    } else {
+                      setJobField("vessel")(val ? parseInt(val) : "");
+                    }
+                  }}
+                  className={`${inputClass} !p-0 !px-2 cursor-pointer`}
+                >
+                  <option value="">Select vessel...</option>
+                  {vessels.map((v) => <option key={v.id} value={v.id}>{v.code} - {v.name}</option>)}
+                  <option value="others">--- Others (Enter manually) ---</option>
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={vesselOther}
+                  onChange={(e) => { setVesselOther(e.target.value); setJobField("vessel")(null); }}
+                  onBlur={() => { if (!vesselOther.trim()) setShowVesselInput(false); }}
+                  placeholder="Enter vessel name..."
+                  autoFocus
+                  className={inputClass}
+                />
+              )}
+            </Field>
+
+            <Field label="Line" required>
+              {!showLineInput ? (
+                <select
+                  value={job.line || ""}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === "others") {
+                      setShowLineInput(true);
+                      setLineOther(job.line || "");
+                    } else {
+                      setJobField("line")(val ? parseInt(val) : "");
+                    }
+                  }}
+                  className={`${inputClass} !p-0 !px-2 cursor-pointer`}
+                >
+                  <option value="">Select line...</option>
+                  {lines.map((l) => <option key={l.id} value={l.id}>{l.code} - {l.name}</option>)}
+                  <option value="others">--- Others (Enter manually) ---</option>
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={lineOther}
+                  onChange={(e) => { setLineOther(e.target.value); setJobField("line")(null); }}
+                  onBlur={() => { if (!lineOther.trim()) setShowLineInput(false); }}
+                  placeholder="Enter line name..."
+                  autoFocus
+                  className={inputClass}
+                />
+              )}
+            </Field>
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4 xl:grid-cols-[1.3fr_1.3fr_1.1fr_1.1fr_0.8fr_0.8fr_0.8fr]">
+            <Select label="Port of Loading" value={job.portLoad} options={ports} onChange={setJobField("portLoad")} placeholder="Select loading port..." required />
+            <Select label="Port of Discharge" value={job.portDisch} options={ports} onChange={setJobField("portDisch")} placeholder="Select discharge port..." required />
+            <BookingUser
+              value={bookingUserId}
+              users={users}
+              login={job.bookingId ? (!job.user && job.createdBy) : (!loginUser && login)}
+              onChange={setJobField("user")}
+            />
+            <Text label="Master B/L No." value={job.masterBl} onChange={setJobField("masterBl")} />
+            <Text label="Voyage No." value={job.voyage} onChange={setJobField("voyage")} required />
+            <Text label="Ref No." value={job.refNo} onChange={setJobField("refNo")} />
+            <Text label="Via" value={job.via || ""} onChange={setJobField("via")} />
+          </div>
+        </section>
+      </div>
+
+      {/* Keep selected quotations visible when the form is collapsed. */}
+      <section className={`${cardClass} flex min-w-0 flex-1 flex-col ${tab === "bl" ? "lg:min-h-[27rem]" : "lg:min-h-[20rem]"}`}>
+        <div className="flex shrink-0 flex-col border-b border-slate-200 px-3 lg:flex-row lg:items-center lg:gap-3">
+          <div role="tablist" className="flex shrink-0 gap-1">
+            {tabs.map(([key, label, Icon]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                onClick={() => setTab(key)}
+                className={`-mb-px flex h-10 items-center gap-2 border-b-2 px-2 text-xs font-semibold sm:px-4 transition-colors focus-visible:outline-2 focus-visible:outline-tide ${
+                  tab === key ? "border-tide text-tide" : "border-transparent text-slate-500 hover:text-ink"
+                }`}
+              >
+                <Icon size={15} aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </div>
+          {selectedNumbers.length > 0 && (
+            <div
+              role="group"
+              aria-label="Selected quotations"
+              title="Only quotations for this customer can be added."
+              className="flex min-w-0 items-center gap-1.5 overflow-x-auto py-1 text-xs [scrollbar-width:thin] lg:border-l lg:border-slate-200 lg:pl-3"
+            >
+              {selectedNumbers.map((number) => (
+                <button
+                  key={number}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => removeQuotation(number)}
+                  aria-label={`Remove quotation ${number} and its charges`}
+                  className="flex shrink-0 items-center gap-1 rounded-md border border-red-100 bg-red-50 px-2 py-1 font-medium text-red-900 hover:border-red-200 hover:bg-red-100"
+                >
+                  {number} <X size={13} />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col p-3">
+        <div className="flex min-h-0 flex-1 flex-col px-3 py-2">
           {tab === "bl" && (
             <div className="grid min-h-0 flex-1 grid-cols-2 gap-x-3 gap-y-2 lg:grid-cols-12 lg:grid-rows-[auto_minmax(11rem,1fr)_auto_auto_auto]">
               {/* Row 1: header fields */}
@@ -934,9 +1001,7 @@ export default function SeaExportPage() {
               <div className="col-span-2 grid min-h-0 grid-cols-1 gap-3 lg:col-span-12 lg:col-start-1 lg:row-start-2 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]">
                 {/* Section 1: Marks and numbers */}
                 <div className="flex min-h-48 min-w-0 flex-col overflow-hidden rounded-md border border-slate-200 bg-white lg:min-h-0">
-                  <h3 className="shrink-0 border-b border-slate-200 bg-slate-100 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-700">
-                    Marks and numbers
-                  </h3>
+                  <SectionHeading as="h3" icon={Container} className="shrink-0 border-b border-slate-200 px-4 py-2.5">Marks and numbers</SectionHeading>
                   <Table
                     className="min-h-0 min-w-0 flex-1"
                     containerClassName="min-h-0 flex-1 rounded-none border-0"
@@ -990,9 +1055,7 @@ export default function SeaExportPage() {
 
                 {/* Section 2: Description of goods, with the Total row pinned to the bottom */}
                 <div className="flex min-h-48 min-w-0 flex-col overflow-hidden rounded-md border border-slate-200 bg-white lg:min-h-0">
-                  <h3 className="shrink-0 border-b border-slate-200 bg-slate-100 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-700">
-                    Description of goods
-                  </h3>
+                  <SectionHeading as="h3" icon={Package} className="shrink-0 border-b border-slate-200 px-4 py-2.5">Description of goods</SectionHeading>
                   <Table
                     className="min-h-0 min-w-0 flex-1"
                     containerClassName="min-h-0 flex-1 rounded-none border-0"
@@ -1238,7 +1301,7 @@ export default function SeaExportPage() {
       </section>
 
       {/* ================= BOTTOM ACTION BAR ================= */}
-      <div className="sticky bottom-0 z-20 flex shrink-0 flex-wrap items-center justify-end gap-2 rounded-md border border-slate-200 bg-slate-100 px-3 py-1.5 shadow-sm lg:static">
+      <div className="ui-action-bar">
         <div className="flex flex-wrap items-center justify-end gap-2">
           {editing && (
             <Btn

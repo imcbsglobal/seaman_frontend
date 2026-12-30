@@ -1,3 +1,4 @@
+import { FIELD_CONTROL_CLASS, FIELD_LABEL_CLASS } from '../../utils/uiStyles';
 /**
  * Global Input Component
  * Wrapper for text inputs with consistent styling
@@ -44,12 +45,8 @@ export default function Input({
     }
   };
 
-  const baseClasses = 'w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition-colors placeholder:text-slate-400';
-  const focusClasses = 'focus:border-tide focus:ring-2 focus:ring-tide/25';
-  const errorClasses = error ? 'border-red-500 focus:border-red-500 focus:ring-red-500/25' : '';
-  const disabledClasses = disabled ? 'bg-slate-50 text-slate-500 cursor-not-allowed' : '';
-
-  const inputClasses = `${baseClasses} ${focusClasses} ${errorClasses} ${disabledClasses} ${className}`.trim();
+  const errorClasses = error ? '!border-red-500 focus:!ring-red-500/25' : '';
+  const inputClasses = `${FIELD_CONTROL_CLASS} ${errorClasses} ${className}`.trim();
 
   const inputType = showPasswordToggle && type === 'password' 
     ? (showPassword ? 'text' : 'password') 
@@ -58,7 +55,7 @@ export default function Input({
   return (
     <div className={`block ${containerClassName}`}>
       {label && (
-        <label className="mb-1 block text-sm font-medium text-slate-700">
+        <label className={FIELD_LABEL_CLASS}>
           {label}
           {required && <span className="text-red-600">*</span>}
         </label>

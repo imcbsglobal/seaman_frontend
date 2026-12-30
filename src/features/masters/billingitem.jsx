@@ -1,8 +1,12 @@
+import { Receipt } from "lucide-react";
 import { useEffect, useState } from "react";
 import MasterPageNew from "../../shared/MasterPageNew";
 import MasterPageWithNav from "../../shared/MasterPageWithNav";
+import LoadingState from "../../shared/LoadingState";
 import PageHeader from "../../shared/PageHeader";
 import { apiFetch } from "../../shared/api";
+import { useToast } from "../../context/useToast.js";
+import { extractErrorMessage } from "../../utils/errorFormatter";
 
 const columns = [
   { key: "code", label: "Code", sortable: true },
@@ -23,6 +27,7 @@ const defaults = { code: "", name: "", print_description: "", tax_id: null };
 export default function BillingItemMaster() {
   const [fields, setFields] = useState(baseFields);
   const [loading, setLoading] = useState(true);
+  const { showToast } = useToast();
 
   // Fetch taxes when component mounts
   useEffect(() => {
@@ -41,6 +46,7 @@ export default function BillingItemMaster() {
         ));
       } catch (error) {
         console.error("Failed to fetch taxes:", error);
+        showToast(`Failed to load tax options: ${extractErrorMessage(error)}`, "error");
         setFields(baseFields.map(field =>
           field.name === "tax_id" ? { ...field, options: [{ value: null, label: "-- No Tax --" }] } : field
         ));
@@ -55,13 +61,11 @@ export default function BillingItemMaster() {
     return (
       <MasterPageWithNav>
         <div className="mx-auto w-full max-w-7xl">
-          <PageHeader
+          <PageHeader icon={Receipt}
             title="Billing Item Master"
             description="Billing items used for creating invoices and quotations."
           />
-          <div className="rounded-md border border-slate-200 bg-white p-4 text-sm text-slate-600">
-            Loading tax options…
-          </div>
+          <LoadingState>Loading tax options…</LoadingState>
         </div>
       </MasterPageWithNav>
     );

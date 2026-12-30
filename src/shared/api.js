@@ -1,11 +1,7 @@
+import { extractErrorMessage } from "../utils/errorFormatter";
+
 const API_URL = import.meta.env.VITE_API_URL;
 const API_ROOT = (API_URL ?? "").replace(/\/auth\/?$/, "");
-
-function errorText(data) {
-  if (data?.detail) return data.detail;
-  const first = data && Object.values(data)[0];
-  return Array.isArray(first) ? first[0] : null;
-}
 
 function getAccessToken() {
   try {
@@ -15,8 +11,29 @@ function getAccessToken() {
   }
 }
 
+// Share overlapping reads only. A new visit after completion always reads fresh data.
+const pendingReads = new Map();
+
 export async function apiFetch(path, options = {}) {
-  let token = getAccessToken();
+  const token = getAccessToken();
+  if (Object.keys(options).length || !token) {
+    if (options.method && options.method.toUpperCase() !== "GET") pendingReads.clear();
+    return request(path, options, token);
+  }
+
+  const pending = pendingReads.get(path);
+  if (pending?.token === token) return pending.promise;
+
+  const promise = request(path, options, token);
+  pendingReads.set(path, { token, promise });
+  try {
+    return await promise;
+  } finally {
+    if (pendingReads.get(path)?.promise === promise) pendingReads.delete(path);
+  }
+}
+
+async function request(path, options, token) {
 
   const base = path.startsWith("/masters/") || path.startsWith("/transactions/") ? API_ROOT : API_URL;
   
@@ -82,10 +99,22 @@ export async function apiFetch(path, options = {}) {
   }
 
   if (res.status === 204) return null;
-  const data = await res.json().catch(() => ({}));
+  const responseText = await res.text();
+  let data = {};
+  if (responseText) {
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      data = responseText;
+    }
+  }
   if (!res.ok) {
-    // Create error with full data for field-specific error messages
-    const error = new Error(errorText(data) || "Request failed.");
+    const message = extractErrorMessage(data);
+    const error = new Error(
+      message === "An error occurred"
+        ? `Request failed (${res.status}${res.statusText ? `: ${res.statusText}` : ""}).`
+        : message
+    );
     error.response = data; // Attach full response data to error
     throw error;
   }

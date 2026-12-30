@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../../features/auth/AuthContext';
-import { apiFetch } from '../../shared/api';
 import {
   ChevronDown,
   ChevronRight,
@@ -68,41 +67,11 @@ const allMasters = [...mainMasters, ...freightMasters];
  * - "Billing Item" row opens a separate floating flyout (on click only), aligned to that row
  * - Navigation is handled by the parent through onChange(masterName)
  */
-export default function MasterDropdown({ value, onChange }) {
+export default function MasterDropdown({ value, onChange, permissions }) {
   const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [showFlyout, setShowFlyout] = useState(false);
-  const [permissions, setPermissions] = useState({});
-  const [loadingPerms, setLoadingPerms] = useState(true);
   const containerRef = useRef(null);
-
-  // Load permissions
-  useEffect(() => {
-    const loadPermissions = async () => {
-      try {
-        if (user?.username && user?.clientId) {
-          const result = await apiFetch(`/user-control/permissions/${user.username}/`);
-          const perms = {};
-          if (Array.isArray(result)) {
-            result.forEach(p => {
-              perms[p.menu] = p.allowed;
-            });
-          } else if (result?.permissions) {
-            Object.keys(result.permissions).forEach(key => {
-              perms[key] = result.permissions[key];
-            });
-          }
-          setPermissions(perms);
-        }
-      } catch (err) {
-        console.warn('Failed to load permissions:', err);
-      } finally {
-        setLoadingPerms(false);
-      }
-    };
-    
-    loadPermissions();
-  }, [user?.username, user?.clientId]);
 
   const selectedMaster = allMasters.find((m) => m.name === value);
   const freightActive = freightMasters.some((m) => m.name === value);
@@ -112,7 +81,7 @@ export default function MasterDropdown({ value, onChange }) {
   
   // Filter masters based on permissions
   const hasPermission = (masterName) => {
-    return isAdmin || (!loadingPerms && permissions[MASTER_PERMISSION_KEYS[masterName]] === true);
+    return isAdmin || permissions[MASTER_PERMISSION_KEYS[masterName]] === true;
   };
   
   const filteredMainMasters = mainMasters.filter(m => hasPermission(m.name));
@@ -157,7 +126,7 @@ export default function MasterDropdown({ value, onChange }) {
         onClick={() => (isOpen ? closeAll() : setIsOpen(true))}
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        className={`flex items-center gap-2.5 rounded-xl border bg-white px-3 py-2 text-[13px] font-medium text-slate-700 shadow-sm transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-tide/25 ${
+        className={`flex items-center gap-2.5 rounded-md border bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-tide/25 ${
           isOpen
             ? 'border-tide/50 ring-2 ring-tide/15'
             : 'border-slate-300 hover:border-slate-400'
@@ -182,7 +151,7 @@ export default function MasterDropdown({ value, onChange }) {
       {/* Main panel */}
       <div
         role="menu"
-        className={`absolute left-0 top-full z-50 mt-2 w-60 origin-top-left rounded-2xl bg-white p-1.5 shadow-xl shadow-slate-900/10 ring-1 ring-slate-900/5 transition duration-150 ${
+        className={`absolute left-0 top-full z-50 mt-2 w-60 origin-top-left rounded-lg bg-white p-1.5 shadow-xl shadow-slate-900/10 ring-1 ring-slate-900/5 transition duration-150 ${
           isOpen
             ? 'translate-y-0 scale-100 opacity-100'
             : 'pointer-events-none -translate-y-1 scale-95 opacity-0'
@@ -199,6 +168,7 @@ export default function MasterDropdown({ value, onChange }) {
                 key={master.name}
                 type="button"
                 role="menuitem"
+                data-page={`/master/${master.name}`}
                 onClick={() => handleSelect(master.name)}
                 className={`flex flex-col items-center gap-1 rounded-lg border px-2 py-2.5 text-center transition-all ${
                   isSelected
@@ -254,7 +224,7 @@ export default function MasterDropdown({ value, onChange }) {
                   : 'pointer-events-none -translate-x-1 opacity-0'
               }`}
             >
-              <div className="w-[16.5rem] rounded-2xl bg-white p-1.5 shadow-xl shadow-slate-900/10 ring-1 ring-slate-900/5">
+              <div className="w-[16.5rem] rounded-lg bg-white p-1.5 shadow-xl shadow-slate-900/10 ring-1 ring-slate-900/5">
                 <div className="grid grid-cols-2 gap-0.5">
                   {filteredFreightMasters.map((master) => {
                     const Icon = master.icon;
@@ -265,6 +235,7 @@ export default function MasterDropdown({ value, onChange }) {
                         key={master.name}
                         type="button"
                         role="menuitem"
+                        data-page={`/master/${master.name}`}
                         onClick={() => handleSelect(master.name)}
                         className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium transition-all ${
                           isSelected

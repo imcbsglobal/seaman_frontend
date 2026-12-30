@@ -3,7 +3,7 @@
  * This demonstrates how to use centralized components across the application
  */
 import { useEffect, useState } from 'react';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { Clipboard, Plus, Pencil, Trash2 } from 'lucide-react';
 import {
   Button,
   Table,
@@ -15,6 +15,7 @@ import {
 import { useAuth } from '../features/auth/AuthContext';
 import { useToast } from '../context/useToast.js';
 import { BUTTON_VARIANTS } from '../utils/constants';
+import { extractErrorMessage } from '../utils/errorFormatter';
 import { apiFetch } from './api';
 import PageHeader from './PageHeader';
 
@@ -22,6 +23,7 @@ import PageHeader from './PageHeader';
  * Master Form Component
  */
 function MasterForm({ title, fields, initial, onClose, onSave, loading }) {
+  const { showToast } = useToast();
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState({});
 
@@ -54,6 +56,9 @@ function MasterForm({ title, fields, initial, onClose, onSave, loading }) {
       }
     });
     setErrors(newErrors);
+    if (Object.keys(newErrors).length) {
+      showToast("Complete the required fields before saving.", "error");
+    }
     return Object.keys(newErrors).length === 0;
   };
 
@@ -68,7 +73,7 @@ function MasterForm({ title, fields, initial, onClose, onSave, loading }) {
       }, { ...values });
       await onSave(normalizedValues);
     } catch (err) {
-      setErrors({ form: err.message });
+      setErrors({ form: extractErrorMessage(err) });
     }
   };
 
@@ -198,8 +203,9 @@ export default function MasterPageNew({
         setData(rows);
         setError('');
       } catch (err) {
-        setError(err.message);
-        showToast('Failed to load data', 'error');
+        const message = extractErrorMessage(err);
+        setError(message);
+        showToast(`Failed to load ${noun}: ${message}`, 'error');
       } finally {
         setLoading(false);
       }
@@ -224,6 +230,7 @@ export default function MasterPageNew({
       return null;
     } catch (err) {
       console.error('✗ Failed to fetch next code:', err);
+      showToast(`Failed to load ${noun} code: ${extractErrorMessage(err)}`, 'error');
       return null;
     }
   };
@@ -253,7 +260,7 @@ export default function MasterPageNew({
         'success'
       );
     } catch (err) {
-      showToast(`Failed to save ${noun}`, 'error');
+      showToast(`Failed to save ${noun}: ${extractErrorMessage(err)}`, 'error');
       throw err;
     }
   };
@@ -268,7 +275,7 @@ export default function MasterPageNew({
       setDeleteConfirm(null);
       showToast(`${noun} deleted successfully`, 'success');
     } catch (err) {
-      showToast(`Failed to delete ${noun}: ${err.message}`, 'error');
+      showToast(`Failed to delete ${noun}: ${extractErrorMessage(err)}`, 'error');
     } finally {
       setDeleting(false);
     }
@@ -277,7 +284,7 @@ export default function MasterPageNew({
   return (
     <>
       <div className="mx-auto w-full max-w-7xl">
-        <PageHeader
+        <PageHeader icon={Clipboard}
           title={title}
           description={description}
           actions={

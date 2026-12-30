@@ -1,11 +1,13 @@
+import SectionHeading from "../../../shared/SectionHeading";
 import { useState, useEffect, useMemo, useRef } from "react";
-import { ChevronDown, Search, Check, Mail, Phone } from "lucide-react";
+import { ListChecks, Folder, Users, ChevronDown, Search, Check, Mail, Phone } from "lucide-react";
 import PageHeader from "../../../shared/PageHeader";
 import { apiFetch } from "../../../shared/api";
 import { useToast } from "../../../context/useToast.js";
 import { Button } from "../../../components";
 import { BUTTON_SIZES } from "../../../utils/constants";
 import { PAGE_WIDTH_CLASS } from "../../../utils/uiStyles";
+import { extractErrorMessage } from "../../../utils/errorFormatter";
 
 /**
  * First key in each group is the parent menu, the rest are its sub-menus.
@@ -221,7 +223,7 @@ export default function UserControlAssignmentPage() {
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [loadingPerms, setLoadingPerms] = useState(false);
   const [saving, setSaving] = useState(false);
-  const { showToast } = useToast();
+  const { showToast, confirmToast } = useToast();
 
   const dirty = useMemo(
     () => JSON.stringify(permissions) !== JSON.stringify(original),
@@ -232,8 +234,8 @@ export default function UserControlAssignmentPage() {
     (async () => {
       try {
         setUsers(await apiFetch("/user-control/users/"));
-      } catch {
-        showToast("Failed to load users", "error");
+      } catch (err) {
+        showToast(`Failed to load users: ${extractErrorMessage(err)}`, "error");
       } finally {
         setLoadingUsers(false);
       }
@@ -250,8 +252,8 @@ export default function UserControlAssignmentPage() {
         if (cancelled) return;
         setPermissions(data);
         setOriginal(data);
-      } catch {
-        if (!cancelled) showToast("Failed to load permissions", "error");
+      } catch (err) {
+        if (!cancelled) showToast(`Failed to load permissions: ${extractErrorMessage(err)}`, "error");
       } finally {
         if (!cancelled) setLoadingPerms(false);
       }
@@ -271,9 +273,9 @@ export default function UserControlAssignmentPage() {
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty]);
 
-  const selectUser = (user) => {
+  const selectUser = async (user) => {
     if (user.username === selectedUser?.username) return;
-    if (dirty && !window.confirm("You have unsaved changes. Discard them and switch user?")) return;
+    if (dirty && !(await confirmToast("You have unsaved changes. Discard them and switch user?", "Discard"))) return;
     setPermissions([]);
     setOriginal([]);
     setSelectedUser(user);
@@ -332,8 +334,8 @@ export default function UserControlAssignmentPage() {
       setOriginal(updated);
       
       showToast(`Permissions saved for ${selectedUser.name || selectedUser.username}`, "success");
-    } catch {
-      showToast("Couldn't save permissions. Try again.", "error");
+    } catch (err) {
+      showToast(`Couldn't save permissions: ${extractErrorMessage(err)}`, "error");
     } finally {
       setSaving(false);
     }
@@ -355,7 +357,7 @@ export default function UserControlAssignmentPage() {
             <GroupCheckbox checked={allOn} indeterminate={someOn} onChange={() => toggleGroup(group)} />
           )}
           <div>
-            <h3 className="text-sm font-semibold leading-4 text-slate-900">{group.name}</h3>
+            <SectionHeading as="h3" icon={Folder}>{group.name}</SectionHeading>
             {!single && (
               <p className="mt-0.5 text-xs text-slate-500">
                 {onCount} of {all.length}
@@ -387,10 +389,10 @@ export default function UserControlAssignmentPage() {
 
   return (
     <div className={PAGE_WIDTH_CLASS}>
-      <PageHeader title="User Control" description="Select a user, then choose which menus they can access" />
+      <PageHeader icon={Users} loading={loadingUsers || loadingPerms} title="User Control" description="Select a user, then choose which menus they can access" />
 
       {/* Step 1: user */}
-      <div className="mt-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="mt-4 ui-panel p-4">
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
           <label className="text-sm font-semibold text-slate-900">Select user</label>
           {selectedUser && (
@@ -415,10 +417,10 @@ export default function UserControlAssignmentPage() {
 
       {/* Step 2: menus */}
       {selectedUser && (
-        <div className="mt-4 rounded-lg border border-slate-200 bg-white shadow-sm">
+        <div className="mt-4 ui-panel">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Select menus to allow</h2>
+              <SectionHeading icon={ListChecks}>Select menus to allow</SectionHeading>
               <p className="text-sm text-slate-500">
                 {enabled} of {permissions.length} selected
               </p>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Building2, KeyRound, Pencil } from "lucide-react";
+import { User, Building2, KeyRound, Pencil } from "lucide-react";
 import {
   Button,
   Card,
@@ -15,6 +15,7 @@ import PageHeader from "../../shared/PageHeader";
 import { apiFetch } from "../../shared/api";
 import { useAuth } from "../auth/AuthContext";
 import { PAGE_WIDTH_CLASS } from "../../utils/uiStyles";
+import { extractErrorMessage } from "../../utils/errorFormatter";
 
 // key = field name in our API response, api = field name sent to the central Company Master
 const editFields = [
@@ -143,7 +144,8 @@ function EditCompanyModal({ company, onClose, onSaved, showToast }) {
         let errorMsg = 'Failed to save company details';
         try {
           const errorData = await response.json();
-          errorMsg = errorData.detail || errorData.message || errorMsg;
+          const responseMessage = extractErrorMessage(errorData);
+          if (responseMessage !== 'An error occurred') errorMsg = responseMessage;
         } catch {
           // Couldn't parse error response
         }
@@ -154,8 +156,9 @@ function EditCompanyModal({ company, onClose, onSaved, showToast }) {
       showToast('Company details updated successfully', 'success');
       onSaved(updated);
     } catch (err) {
-      showToast('Failed to save company details', 'error');
-      setLocalError(err.message);
+      const message = extractErrorMessage(err);
+      showToast(`Failed to save company details: ${message}`, 'error');
+      setLocalError(message);
       setSaving(false);
     }
   }
@@ -255,6 +258,7 @@ function ResetPasswordModal({ onClose, showToast }) {
     setLocalError("");
     if (form.next !== form.confirm) {
       setLocalError("New passwords don't match.");
+      showToast("New passwords don't match.", "error");
       return;
     }
     setSaving(true);
@@ -266,8 +270,9 @@ function ResetPasswordModal({ onClose, showToast }) {
       setDone(true);
       showToast('Password updated successfully', 'success');
     } catch (err) {
-      showToast('Failed to update password', 'error');
-      setLocalError(err.message);
+      const message = extractErrorMessage(err);
+      showToast(`Failed to update password: ${message}`, 'error');
+      setLocalError(message);
     } finally {
       setSaving(false);
     }
@@ -345,7 +350,7 @@ export default function ProfilePage() {
       .then(setCompany)
       .catch((e) => {
         setError(e.message);
-        showToast('Failed to load company details', 'error');
+        showToast(`Failed to load company details: ${extractErrorMessage(e)}`, 'error');
       });
   }, [showToast]);
 
@@ -362,7 +367,7 @@ export default function ProfilePage() {
     <PageLayout
       className={PAGE_WIDTH_CLASS}
       header={
-        <PageHeader
+        <PageHeader icon={Building2} loading={!company && !error}
           title="Company Profile"
           description="Your company details and account"
           spacing="none"
@@ -378,7 +383,7 @@ export default function ProfilePage() {
         {company && (
           <>
             <Card
-              title="Company Details"
+              icon={Building2} title="Company Details"
               headerAction={
                 isAdmin && (
                   <Button
@@ -439,7 +444,7 @@ export default function ProfilePage() {
         )}
 
         <Card
-          title="Account"
+          icon={User} title="Account"
           headerAction={
             <Button
               size={BUTTON_SIZES.SM}

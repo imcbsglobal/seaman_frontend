@@ -18,7 +18,9 @@ export const makeEmptyJob = () => ({
   via: "",
   portLoad: "",
   portDisch: "",
+  customer: "",
   user: "",
+  status: "pending",
   bookingId: null,
 });
 
@@ -95,7 +97,10 @@ export function mapApiToForm(api) {
     via: s(api.via || ""),
     portLoad: idOrEmpty(api.port_of_loading),
     portDisch: idOrEmpty(api.port_of_discharge),
+    customer: idOrEmpty(api.customer_id),
     user: idOrEmpty(api.user_master_id),
+    createdBy: s(api.created_by),
+    status: s(api.status || "pending"),
     bookingId: api.id ?? null,
   };
 
@@ -159,6 +164,7 @@ export function mapFormToApi(job, bls, vesselOther = "", lineOther = "") {
     via: job.via || "",
     port_of_loading: idOrNull(job.portLoad),
     port_of_discharge: idOrNull(job.portDisch),
+    customer_id: idOrNull(job.customer),
     user_master_id: idOrNull(job.user),
     bls: bls.map((b) => ({
       bl_type: b.type,
@@ -219,10 +225,11 @@ export const fetchVessels = async () => list(await apiFetch("/masters/vessels/")
 export const fetchUsers = async () => list(await apiFetch("/masters/users/"));
 export const fetchUnits = async () => list(await apiFetch("/masters/units/"));
 export const fetchBillingItems = async () => list(await apiFetch("/masters/billing-items/"));
+export const fetchCustomers = async () => list(await apiFetch("/masters/customers/"));
 
 /* ---------- quotations ---------- */
 export async function fetchQuotations() {
-  return list(await apiFetch("/transactions/quotations/"));
+  return list(await apiFetch("/transactions/quotations/?status=PENDING"));
 }
 
 export async function fetchQuotationDetail(id) {

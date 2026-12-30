@@ -1,5 +1,6 @@
+import LoadingState from "../../shared/LoadingState";
 import { useState, useMemo } from 'react';
-import { ChevronUp, ChevronDown, Loader2 } from 'lucide-react';
+import { ChevronUp, ChevronDown } from 'lucide-react';
 import SearchBar from './SearchBar';
 import Pagination from './Pagination';
 import EmptyState from '../data-display/EmptyState';
@@ -126,10 +127,7 @@ export default function Table({
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center py-12 rounded-lg border border-slate-200 bg-white">
-        <Loader2 size={32} className="animate-spin text-slate-400 mb-2" />
-        <p className="text-sm text-slate-600">Loading data...</p>
-      </div>
+      <LoadingState>Loading data…</LoadingState>
     );
   }
 
@@ -162,7 +160,7 @@ export default function Table({
       {/* Table */}
       {paginatedData.length > 0 ? (
         <>
-          <div className={`flex h-full flex-col overflow-hidden rounded-md border border-slate-200 bg-white ${containerClassName}`}>
+          <div className={`flex h-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white ${containerClassName}`}>
             {/* Table Container with Internal Scrollbar */}
             <div ref={scrollContainerRef} className={`overflow-x-auto overflow-y-auto flex-1 ${scrollContainerClassName}`} style={{ maxHeight: maxHeight || undefined }}>
               <table className={`w-full text-left text-sm border-collapse bg-white ${tableClassName}`}>
@@ -170,7 +168,7 @@ export default function Table({
                 <thead className="sticky top-0 z-10">
                   <tr className="border-b border-slate-200 bg-slate-100">
                     {selectable && (
-                      <th className={`${cellPadding} ${rowHeight} w-10 font-semibold text-slate-700 text-xs tracking-wide`}>
+                      <th className={`${cellPadding} ${rowHeight} w-10 font-semibold text-slate-700 text-xs`}>
                         <input
                           type="checkbox"
                           checked={selectedRows.size === paginatedData.length && paginatedData.length > 0}
@@ -183,7 +181,7 @@ export default function Table({
                       <th
                         key={col.key}
                         onClick={() => col.sortable && sortable && handleSort(col.key)}
-                        className={`${cellPadding} ${rowHeight} font-semibold text-slate-700 text-xs tracking-wide ${
+                        className={`${cellPadding} ${rowHeight} font-semibold text-slate-700 text-xs ${
                           col.sortable && sortable ? 'cursor-pointer hover:text-slate-700 transition-colors' : ''
                         } ${col.width || ''} ${col.className || ''}`}
                       >

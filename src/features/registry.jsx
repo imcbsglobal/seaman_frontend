@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { LayoutDashboard, Ship, Clipboard, FileText, Settings, Package, DollarSign, TrendingUp, MapPin, Anchor, Plane, Box, Users, BarChart3, Briefcase, Container, Tag, PieChart, Truck, Grid3x3, Database, Bot } from "lucide-react";
+import { LayoutDashboard, Ship, Clipboard, FileText, DollarSign, BarChart3, Briefcase } from "lucide-react";
 import PageHeader from "../shared/PageHeader";
 
 // A real page lives in src/features/<slug>/index.jsx (default export).
@@ -19,7 +19,7 @@ const groups = [
     items: [
       ["sea-export/quotation", "Quotation", FileText],
       ["sea-export/booking", "Booking", Briefcase],
-      
+      ["sea-export/invoice", "Invoicing", DollarSign],
     ],
   },
   {
@@ -36,6 +36,7 @@ const groups = [
     items: [
       ["reports/quotation", "Quotation", FileText],
       ["reports/booking", "Booking", Briefcase],
+      ["reports/invoice", "Invoice", DollarSign],
     ],
   },
 ];
@@ -82,21 +83,17 @@ const masterPages_list = [
   { name: "flight", label: "Flight" },
 ];
 
-// Router
+function pageRoute(path, load, label) {
+  return { path, load, Page: load ? lazy(load) : placeholder(label) };
+}
+
 export const routes = groups.flatMap((g) => {
-  // Special handling for master group - always generate all master routes
   if (g.key === "master") {
-    const landing = nestedPages["./masters/all/index.jsx"];
     return [
-      { path: "master", Page: landing ? lazy(landing) : placeholder("Master Data") },
-      ...masterPages_list.map(({ name, label }) => {
-      const load = masterPages[`./masters/${name}.jsx`];
-      
-      return { 
-        path: `master/${name}`, 
-        Page: load ? lazy(load) : placeholder(label) 
-      };
-      }),
+      pageRoute("master", nestedPages["./masters/all/index.jsx"], "Master Data"),
+      ...masterPages_list.map(({ name, label }) =>
+        pageRoute(`master/${name}`, masterPages[`./masters/${name}.jsx`], label)
+      ),
     ];
   }
 
@@ -115,21 +112,25 @@ export const routes = groups.flatMap((g) => {
       load = pages[`./${slug}/index.jsx`];
     }
     
-    return { path: `${g.key}/${slug}`, Page: load ? lazy(load) : placeholder(label) };
+    return pageRoute(`${g.key}/${slug}`, load, label);
   });
 });
 
-// Add developer routes separately (not in sidebar menu)
-const developerRoutes = [
-  { path: 'developer/clear-data', Page: lazy(() => import('./developer/clear-data')) },
+export const routes_extended = [
+  ...routes,
+  pageRoute("profile", () => import("./profile/ProfilePage")),
+  pageRoute("developer/clear-data", () => import("./developer/clear-data")),
+  pageRoute("user-control/assignment", () => import("./user-control/assignment")),
 ];
 
-// Add user control route (not in sidebar menu, accessed from company dropdown)
-const userControlRoutes = [
-  { path: 'user-control/assignment', Page: lazy(() => import('./user-control/assignment')) },
-];
-
-export const routes_extended = [...routes, ...developerRoutes, ...userControlRoutes];
+// Warm only the requested code chunk. Data still loads behind the route's access checks.
+const loaders = new Map(routes_extended.map(({ path, load }) => [`/${path}`, load]));
+export function preloadPage(path) {
+  const load = loaders.get(path);
+  if (!load || navigator.connection?.saveData) return;
+  loaders.delete(path);
+  load().catch(() => loaders.set(path, load));
+}
 
 // Export master pages list for use in components
 export { masterPages_list };

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Eye, EyeOff, Loader2, Trash2, UserPlus } from "lucide-react";
+import { ShieldCheck, Eye, EyeOff, Loader2, Trash2, UserPlus } from "lucide-react";
 import PageHeader from "../../shared/PageHeader";
 import Modal from "../../shared/Modal";
 import PasswordInput from "../../shared/PasswordInput";
@@ -81,6 +81,7 @@ function AddUserModal({ onClose, onCreated, showToast }) {
       onCreated(row);
     } catch (err) {
       setError(err.message);
+      showToast(err.message || "Failed to create user", "error");
       setSaving(false);
     }
   }
@@ -234,14 +235,16 @@ function PasswordCell({ userId }) {
 }
 
 export default function UsersPage() {
+  const [initializing, setInitializing] = useState(true);
   const [users, setUsers] = useState([]);
   const [adding, setAdding] = useState(false);
-  const { showToast } = useToast();
+  const { showToast, confirmToast } = useToast();
 
   useEffect(() => {
     apiFetch("/superadmin/users/")
       .then(setUsers)
-      .catch((e) => showToast(e.message, 'error'));
+      .catch((e) => showToast(e.message, 'error'))
+      .finally(() => setInitializing(false));
   }, [showToast]);
 
   async function toggleActive(u) {
@@ -258,7 +261,7 @@ export default function UsersPage() {
   }
 
   async function remove(u) {
-    if (!window.confirm(`Delete user "${u.username}"?`)) return;
+    if (!(await confirmToast(`Delete user "${u.username}"?`, "Delete"))) return;
     try {
       await apiFetch(`/superadmin/users/${u.id}/`, { method: "DELETE" });
       setUsers((list) => list.filter((x) => x.id !== u.id));
@@ -270,7 +273,7 @@ export default function UsersPage() {
 
   return (
     <div className={PAGE_WIDTH_CLASS}>
-      <PageHeader
+      <PageHeader icon={ShieldCheck} loading={initializing}
         title="Users"
         description="Logins created for licensed clients."
         actions={

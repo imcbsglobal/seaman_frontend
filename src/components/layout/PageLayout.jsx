@@ -9,7 +9,7 @@ export default function PageLayout({
 }) {
   return (
     <div className={`w-full ${className}`}>
-      {header && <div className="mb-6">{header}</div>}
+      {header && <div className="mb-4">{header}</div>}
       {children}
     </div>
   );

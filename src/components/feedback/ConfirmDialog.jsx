@@ -1,10 +1,7 @@
-import { AlertTriangle, AlertCircle } from 'lucide-react';
+import { useLayoutEffect, useRef } from 'react';
 import Button from '../common/Button';
-import { BUTTON_VARIANTS } from '../../utils/constants';
+import Toast from './Toast';
 
-/**
- * Global Confirmation Dialog Component
- */
 export default function ConfirmDialog({
   isOpen = false,
   title = 'Confirm Action',
@@ -16,47 +13,37 @@ export default function ConfirmDialog({
   onCancel,
   loading = false,
 }) {
+  const dialog = useRef(null);
+
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const element = dialog.current;
+    element.showModal();
+    return () => element.close();
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
-  const icons = {
-    warning: { Icon: AlertTriangle, color: 'text-orange-600', bg: 'bg-orange-50' },
-    danger: { Icon: AlertCircle, color: 'text-red-600', bg: 'bg-red-50' },
-    info: { Icon: AlertCircle, color: 'text-blue-600', bg: 'bg-blue-50' },
-  };
-
-  const { Icon, color, bg } = icons[type] || icons.warning;
-  const confirmVariant = type === 'danger' ? BUTTON_VARIANTS.DANGER : BUTTON_VARIANTS.PRIMARY;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-sm rounded-lg bg-white shadow-xl">
-        <div className={`flex items-start gap-3 p-5 ${bg}`}>
-          <Icon size={24} className={color} />
-          <div className="flex-1">
-            <h3 className="text-base font-semibold text-slate-900">{title}</h3>
-            <p className="text-sm text-slate-600 mt-1">{message}</p>
-          </div>
-        </div>
-
-        <div className="flex gap-3 justify-end p-4 border-t border-slate-200">
-          <Button
-            variant={BUTTON_VARIANTS.SECONDARY}
-            size="sm"
-            onClick={onCancel}
-            disabled={loading}
-          >
+    <dialog
+      ref={dialog}
+      aria-label={title}
+      className="fixed inset-x-0 top-4 bottom-auto mx-auto my-0 h-fit max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-sm overflow-y-auto rounded-lg bg-transparent p-0 shadow-lg backdrop:bg-black/10"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!loading) onCancel();
+      }}
+    >
+      <Toast type={type === 'danger' ? 'error' : type} title={title} message={message} duration={0}>
+        <div className="mt-3 flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" size="sm" onClick={onCancel} disabled={loading}>
             {cancelText}
           </Button>
-          <Button
-            variant={confirmVariant}
-            size="sm"
-            loading={loading}
-            onClick={onConfirm}
-          >
+          <Button variant={type === 'danger' ? 'danger' : 'primary'} size="sm" loading={loading} onClick={onConfirm}>
             {confirmText}
           </Button>
         </div>
-      </div>
-    </div>
+      </Toast>
+    </dialog>
   );
 }

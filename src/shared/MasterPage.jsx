@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pencil, Plus, Trash2, Search, X } from "lucide-react";
+import { Clipboard, Pencil, Plus, Trash2, Search, X } from "lucide-react";
 import PageHeader from "./PageHeader";
 import Modal from "./Modal";
 import { apiFetch } from "./api";
@@ -103,7 +103,7 @@ export default function MasterPage({ title, description, noun, endpoint, columns
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null); // null | row (edit) | {} (new)
   const [searchQuery, setSearchQuery] = useState("");
-  const { showToast } = useToast();
+  const { showToast, confirmToast } = useToast();
 
   useEffect(() => {
     apiFetch(endpoint)
@@ -150,15 +150,17 @@ export default function MasterPage({ title, description, noun, endpoint, columns
     setAllRows(rows);
     setRows(rows);
     setEditing(null);
+    showToast(`${noun} ${isEdit ? "updated" : "created"}`, "success");
   }
 
   async function remove(row) {
-    if (!window.confirm(`Delete this ${noun}?`)) return;
+    if (!(await confirmToast(`Delete this ${noun}?`, "Delete"))) return;
     try {
       await apiFetch(`${endpoint}${row.id}/`, { method: "DELETE" });
       const updatedData = allRows.filter((r) => r.id !== row.id);
       setAllRows(updatedData);
       setRows(updatedData);
+      showToast(`${noun} deleted`, "success");
     } catch (err) {
       const errorMsg = extractErrorMessage(err);
       showToast(errorMsg, 'error');
@@ -167,7 +169,7 @@ export default function MasterPage({ title, description, noun, endpoint, columns
 
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader
+      <PageHeader icon={Clipboard}
         title={title}
         description={description}
         actions={

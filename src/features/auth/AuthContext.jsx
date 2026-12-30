@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useEffect } from "react";
+import { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
 import { loginRequest, superLoginRequest, refreshTokenRequest } from "./authApi";
 
 const AuthContext = createContext(null);
@@ -47,8 +47,11 @@ export function AuthProvider({ children }) {
     }
   }, [session]);
 
-  // On app mount, try to refresh token if session exists (handles overnight expiry)
+  // A rotating refresh token may only be used once, even when StrictMode replays effects.
+  const initializationStarted = useRef(false);
   useEffect(() => {
+    if (initializationStarted.current) return;
+    initializationStarted.current = true;
     const initializeSession = async () => {
       const storedSession = readStored();
       if (storedSession?.refresh_token) {

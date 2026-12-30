@@ -1,0 +1,159 @@
+@reference "../../index.css";
+
+.dashboard {
+  @apply flex w-full flex-col;
+  --gap: clamp(10px, 1.65vh, 18px);
+  gap: var(--gap);
+  font-variant-numeric: tabular-nums;
+}
+.dash-sync, .dash-heading a,
+.dash-legend button, .dash-metric span { @apply inline-flex items-center gap-2; }
+.dash-sync { @apply mr-2 text-xs text-slate-500; }
+.dash-sync i, .dash-legend i { @apply size-2 rounded-full; }
+.dash-metrics { @apply grid grid-cols-1 sm:grid-cols-3; gap: var(--gap); }
+.dash-metric {
+  @apply relative flex min-w-0 items-center justify-between overflow-hidden px-4 py-3 xl:px-5;
+  background: linear-gradient(110deg, var(--color-foam) 32%, var(--tint));
+}
+.dash-metric[data-type="quotation"] { --accent: var(--color-tide); --tint: var(--color-red-50); }
+.dash-metric[data-type="booking"] { --accent: var(--color-blue-800); --tint: var(--color-blue-50); }
+.dash-metric[data-type="invoice"] { --accent: var(--color-teal-700); --tint: var(--color-teal-50); }
+.dash-metric::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 58%;
+  background: radial-gradient(var(--accent) .8px, transparent 1px) 0 0 / 10px 10px;
+  mask-image: linear-gradient(to right, transparent, black);
+  opacity: .22;
+}
+.dash-metric span { @apply text-sm font-medium; }
+.dash-metric span svg { color: var(--accent); }
+.dash-metric strong { @apply my-0.5 block text-3xl font-semibold leading-tight tracking-tight; }
+.dash-metric small { @apply block text-xs text-slate-600; }
+.dash-art {
+  position: absolute;
+  right: 3%;
+  width: 34%;
+  height: 94%;
+  color: var(--accent);
+}
+.dash-metric:hover { border-color: var(--accent); }
+.dash-grid { @apply grid grid-cols-1 lg:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]; gap: var(--gap); }
+.dash-grid section { @apply flex min-w-0 flex-col; }
+.dash-heading { @apply flex min-h-12 flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-5; }
+.dash-heading a { @apply gap-1 text-xs font-medium text-tide hover:underline; }
+.dash-heading a svg { @apply size-3.5; }
+.dash-period { @apply flex rounded-lg bg-slate-100 p-0.5; }
+.dash-period button { @apply rounded-md px-2.5 py-1 text-xs font-medium text-slate-500; }
+.dash-period [aria-pressed=true] { @apply bg-tide text-white shadow-sm; }
+.dash-legend { @apply flex flex-wrap gap-x-1 gap-y-1 px-3 pb-2 text-xs text-slate-600; }
+.dash-legend button { @apply rounded-md px-2 py-1 hover:bg-slate-50; }
+.dash-legend button[aria-pressed=true] { @apply bg-red-50 text-tide; }
+.dash-legend b { @apply font-semibold text-ink; }
+.dash-plot { @apply relative mb-10 ml-14 mr-5 mt-3 flex min-h-36 flex-1; }
+.dash-gridline { @apply absolute w-full border-t border-dashed border-slate-200; }
+.dash-gridline span { @apply absolute right-full -translate-y-1/2 pr-2 text-[11px] text-slate-500; }
+.dash-bars { @apply relative flex min-w-0 flex-1 items-end justify-center gap-[3%] hover:bg-slate-100/50 focus-visible:bg-slate-100; }
+.dash-bars i { @apply w-[22%] max-w-4 rounded-t-sm; }
+.dash-bars small { @apply absolute top-full pt-2 text-center text-[10px] text-slate-500 sm:whitespace-nowrap sm:text-xs; }
+.dash-tooltip { @apply pointer-events-none absolute bottom-6 z-10 hidden w-36 rounded-lg bg-ink p-3 text-xs text-white shadow-lg; }
+.dash-tooltip span { @apply mt-1 flex justify-between; }
+.dash-bars:is(:hover,:focus-visible) .dash-tooltip { display: block; }
+.dash-sailing { @apply flex flex-1 items-center gap-3 border-t border-slate-100 px-4 sm:px-5; }
+.dash-harbour {
+  background: linear-gradient(#e9f3f8, #fff9ef 77%, #99c8d6 77%, #cee7eb);
+}
+.dash-harbour img {
+  display: block;
+  width: 100%;
+  height: clamp(82px, 6vw, 110px);
+  object-fit: contain;
+}
+.dash-sailing { @apply min-h-16 py-2; }
+.dash-route { @apply flex items-center gap-2 font-semibold; }
+.dash-route [title] { @apply min-w-0 truncate; }
+.dash-route-line {
+  @apply relative flex h-5 shrink-0 items-center justify-center text-tide;
+  width: clamp(3rem, 5vw, 6rem);
+  background: radial-gradient(circle, currentColor 2px, transparent 3px) left center / 6px 6px no-repeat,
+              radial-gradient(circle, currentColor 2px, transparent 3px) right center / 6px 6px no-repeat;
+}
+.dash-route-line::before {
+  content: "";
+  @apply absolute inset-x-1 border-t border-dashed border-red-300;
+}
+.dash-route-line svg { @apply relative box-content bg-white px-1; }
+.dash-departures .dash-empty { @apply min-h-20; }
+.dash-sailing time { @apply flex size-12 shrink-0 flex-col items-center justify-center rounded-lg bg-red-50 text-[10px] font-medium uppercase text-tide; }
+.dash-sailing time b { @apply text-lg leading-5; }
+.dash-sailing[data-next=true] { @apply bg-red-50; }
+.dash-sailing[data-next=true] time { @apply bg-tide text-white; }
+.dash-sailing[data-next=true] .dash-route-line svg { @apply bg-red-50; }
+.dash-next { @apply rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-tide; }
+.dash-icon {
+  @apply grid size-7 shrink-0 place-items-center rounded-lg;
+  background: color-mix(in srgb, currentColor 9%, white);
+}
+.dash-breakdown {
+  @apply grid flex-1 items-center gap-4 px-4 pb-3 xl:gap-6 xl:px-6;
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, 1fr);
+}
+.dash-ring {
+  @apply mx-auto grid aspect-square w-full place-items-center rounded-full;
+  max-width: clamp(100px, 19vh, 190px);
+}
+.dash-ring > div {
+  @apply flex size-[75%] flex-col items-center justify-center rounded-full bg-white text-xs text-slate-500;
+}
+.dash-ring strong { @apply text-xl font-semibold leading-tight text-ink xl:text-2xl; }
+.dash-breakdown dl { @apply flex flex-col gap-1 text-xs xl:text-sm; }
+.dash-breakdown dl > div { @apply flex items-center justify-between gap-2 py-0.5; }
+.dash-breakdown dt { @apply flex items-center gap-2 capitalize text-slate-600; }
+.dash-breakdown i { @apply size-2 shrink-0 rounded-full; }
+.dash-breakdown dd { @apply font-semibold; }
+@media (max-height: 740px) {
+  .dash-breakdown dl { @apply gap-0 text-xs; }
+}
+.dash-columns, .dash-record {
+  @apply grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-4 sm:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_5.5rem_6rem_1rem] sm:gap-3 sm:px-5;
+}
+.dash-columns { @apply hidden py-1.5 text-xs font-semibold text-slate-700 sm:grid; }
+.dash-columns span:last-child, .dash-record time { @apply text-right; }
+.dash-record time { @apply text-xs text-slate-500; }
+.dash-record { @apply min-h-11 flex-1 py-1 text-xs text-slate-700 xl:text-sm; }
+.dash-empty { @apply grid min-h-32 flex-1 place-items-center p-4 text-center text-sm text-slate-500; }
+
+@media (min-width: 1024px) and (min-height: 610px) {
+  .dashboard { height: 100%; }
+  .dash-grid {
+    flex: 1;
+    grid-template-rows: minmax(230px, 1.16fr) minmax(207px, 1fr);
+  }
+  .dash-heading { min-height: 2.5rem; padding-block: 0.35rem; }
+  .dash-plot { min-height: 0; margin-top: 0.5rem; margin-bottom: 2rem; }
+  .dash-harbour img { height: clamp(50px, 10vh, 110px); }
+  .dash-sailing { min-height: 0; padding-block: 0; }
+  .dash-sailing time { width: 2.4rem; height: 2.4rem; }
+  .dash-sailing time b { font-size: 1rem; }
+  .dash-record { min-height: 0; padding-block: 0; }
+  .dash-empty, .dash-departures .dash-empty { min-height: 0; }
+}
+@media (min-width: 1024px) and (max-height: 730px) {
+  .dash-metric { padding-block: 0.4rem; }
+  .dash-metric strong { @apply text-2xl leading-tight; }
+  .dash-harbour img { height: 50px; }
+  .dash-sailing p { margin-top: 0; }
+  .dash-columns { padding-block: 0.2rem; }
+  .dash-record .dash-icon { width: 1.4rem; height: 1.4rem; }
+}
+@media (min-width: 1024px) and (max-height: 640px) {
+  .dash-grid { grid-template-rows: minmax(220px, 1.2fr) minmax(188px, 1fr); }
+  .dash-columns { display: none; }
+  .dash-harbour img { height: 45px; }
+  .dash-sailing time { width: 2.15rem; height: 2.15rem; }
+}
+@media (min-width: 1024px) and (max-width: 1240px) {
+  .dash-columns, .dash-record { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 5.2rem 6rem; gap: 0.35rem; padding-inline: .75rem; }
+  .dash-record > svg, .dash-next { display: none; }
+  .dash-sailing, .dash-heading { padding-inline: .75rem; }
+}

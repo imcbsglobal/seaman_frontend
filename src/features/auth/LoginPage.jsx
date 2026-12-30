@@ -1,3 +1,4 @@
+import { useToast } from "../../context/useToast";
 import { useRef, useState } from "react";
 import {
   AlertCircle,
@@ -393,6 +394,7 @@ function BrandPanel() {
 /* ---------- page ---------- */
 
 export default function LoginPage() {
+  const { showToast } = useToast();
   const { login } = useAuth();
   const [form, setForm] = useState({ clientId: "", username: "", password: "" });
   const [error, setError] = useState("");
@@ -412,8 +414,11 @@ export default function LoginPage() {
         clientId: form.clientId.trim(),
         username: form.username.trim(),
       });
+      showToast("Signed in successfully", "success");
     } catch (err) {
-      setError(err.message || "Sign in failed. Check your details and try again.");
+      const message = err.message || "Sign in failed. Check your details and try again.";
+      setError(message);
+      showToast(message, "error");
       setShakeKey((k) => k + 1);
     } finally {
       setLoading(false);
@@ -442,7 +447,7 @@ export default function LoginPage() {
         <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-tide/[0.08] blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-slate-900/[0.06] blur-3xl" />
 
-        <div className="form-reveal relative w-full max-w-md rounded-md border border-slate-200 bg-white p-8 shadow-sm">
+        <div className="form-reveal relative w-full max-w-md ui-panel p-8">
           <div className="absolute inset-x-0 top-0 h-1 rounded-t-md bg-gradient-to-r from-ink-soft via-tide-dark to-tide" />
 
           <h2 className="text-2xl font-semibold tracking-tight text-ink">Welcome back</h2>

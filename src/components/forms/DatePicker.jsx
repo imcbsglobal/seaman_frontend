@@ -1,3 +1,4 @@
+import { FIELD_CONTROL_CLASS, FIELD_LABEL_CLASS, COMPACT_FIELD_CLASS, COMPACT_LABEL_CLASS } from '../../utils/uiStyles';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatDate, parseDate } from '../../utils/dateUtils';
@@ -38,6 +39,8 @@ export default function DatePicker({
   placeholder = 'DD-MM-YYYY',
   min,
   max,
+  allowPast = false,
+  clearable = false,
   containerClassName = '',
   compact = false,
 }) {
@@ -76,12 +79,23 @@ export default function DatePicker({
     setShowCalendar(false);
   };
 
-  const minDate = parseValue(min, valueFormat);
-  const maxDate = parseValue(max, valueFormat);
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const isOutOfRange = (date) =>
-    (minDate && date < minDate) || (maxDate && date > maxDate);
+  const minDate = min ? parseValue(min, valueFormat) : allowPast ? null : new Date();
+  const maxDate = max ? parseValue(max, valueFormat) : null;
+
+  const isOutOfRange = (date) => {
+    if (!date) return true;
+    // Compare dates at midnight to avoid time component issues
+    const checkDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    if (minDate) {
+      const minCheckDate = new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate());
+      if (checkDate < minCheckDate) return true;
+    }
+    if (maxDate) {
+      const maxCheckDate = new Date(maxDate.getFullYear(), maxDate.getMonth(), maxDate.getDate());
+      if (checkDate > maxCheckDate) return true;
+    }
+    return false;
+  };
 
   const handlePrevMonth = () => {
     setDisplayMonth(new Date(displayMonth.getFullYear(), displayMonth.getMonth() - 1));
@@ -94,7 +108,7 @@ export default function DatePicker({
   return (
     <div ref={pickerRef} className={`block ${containerClassName}`}>
       {label && (
-        <label className={compact ? 'mb-0.5 block text-xs font-medium leading-4 text-slate-700' : 'mb-1.5 block text-sm font-medium text-slate-700'}>
+        <label className={compact ? `mb-1 block ${COMPACT_LABEL_CLASS}` : FIELD_LABEL_CLASS}>
           {label}
           {required && <span className="text-red-600">*</span>}
         </label>
@@ -108,8 +122,8 @@ export default function DatePicker({
           value={value ? formatDate(parseValue(value, valueFormat)) : ''}
           placeholder={placeholder}
           onClick={() => !disabled && setShowCalendar(!showCalendar)}
-          className={`w-full rounded-md border border-slate-300 bg-white ${compact ? 'h-8 px-2 py-1 text-xs' : 'px-3 py-2.5 text-sm'} outline-none transition-all cursor-pointer focus:border-tide focus:ring-2 focus:ring-tide/25 disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed ${
-            error ? 'border-red-500 focus:border-red-500 focus:ring-red-500/25' : ''
+          className={`${compact ? COMPACT_FIELD_CLASS : FIELD_CONTROL_CLASS} cursor-pointer ${
+            error ? '!border-red-500 focus:!ring-red-500/25' : ''
           }`}
         />
 
@@ -149,14 +163,19 @@ export default function DatePicker({
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => day && handleDateSelect(new Date(displayMonth.getFullYear(), displayMonth.getMonth(), day))}
+                  onClick={() => {
+                    if (day && !isOutOfRange(new Date(displayMonth.getFullYear(), displayMonth.getMonth(), day))) {
+                      const selectedDate = new Date(displayMonth.getFullYear(), displayMonth.getMonth(), day);
+                      handleDateSelect(selectedDate);
+                    }
+                  }}
                   disabled={!day || isOutOfRange(new Date(displayMonth.getFullYear(), displayMonth.getMonth(), day))}
                   className={`w-full h-8 text-xs rounded transition-colors ${
                     !day || isOutOfRange(new Date(displayMonth.getFullYear(), displayMonth.getMonth(), day))
-                      ? 'text-slate-300'
+                      ? 'text-slate-300 cursor-not-allowed'
                       : value === formatValue(new Date(displayMonth.getFullYear(), displayMonth.getMonth(), day), valueFormat)
-                      ? 'bg-tide text-white font-semibold'
-                      : 'hover:bg-slate-100'
+                      ? 'bg-tide text-white font-semibold cursor-pointer'
+                      : 'hover:bg-slate-100 cursor-pointer'
                   }`}
                 >
                   {day}
@@ -176,12 +195,34 @@ export default function DatePicker({
               </button>
               <button
                 type="button"
-                onClick={() => handleDateSelect(yesterday)}
-                disabled={isOutOfRange(yesterday)}
+                onClick={() => {
+                  const yesterday = new Date();
+                  yesterday.setDate(yesterday.getDate() - 1);
+                  handleDateSelect(yesterday);
+                }}
+                disabled={
+                  (() => {
+                    const yesterday = new Date();
+                    yesterday.setDate(yesterday.getDate() - 1);
+                    return isOutOfRange(yesterday);
+                  })()
+                }
                 className="text-xs px-2 py-1 rounded bg-slate-50 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
               >
                 Yesterday
               </button>
+              {clearable && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange?.('');
+                    setShowCalendar(false);
+                  }}
+                  className="rounded px-2 py-1 text-xs text-tide hover:bg-red-50"
+                >
+                  Clear
+                </button>
+              )}
             </div>
           </div>
         )}
