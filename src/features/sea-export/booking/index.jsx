@@ -1,7 +1,8 @@
 import { CustomerDetails } from "../DetailFields";
 import SectionHeading from "../../../shared/SectionHeading";
+import AttachmentPreview from "../../../shared/AttachmentPreview";
 import { useRef, useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { Button, DatePicker, StatusBadge, Table } from "../../../components";
 import SearchableDropdown from "../../../components/common/SearchableDropdown";
@@ -26,6 +27,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Plus,
+  Upload,
   Save,
   Trash2,
   X,
@@ -52,6 +54,7 @@ import {
   fetchBillingItems,
   fetchQuotations,
   fetchQuotationDetail,
+  uploadBookingAttachments,
 } from "./bookingApi";
 
 const tabs = [
@@ -217,10 +220,12 @@ function BookingUser({ value, users, login, onChange }) {
 
 export default function SeaExportPage() {
   const { user } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
   const formatMoney = useCurrencyFormatter();
   const { showToast, confirmToast } = useToast();
   const saved = useRef({ job: null, bls: [emptyBl] });
+  const handledEditNavigation = useRef(null);
 
   const [job, setJob] = useState(makeEmptyJob);
   const [bls, setBls] = useState([emptyBl]);
@@ -243,6 +248,9 @@ export default function SeaExportPage() {
 
   const [initializing, setInitializing] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [pendingAttachments, setPendingAttachments] = useState([]);
+  const [attachments, setAttachments] = useState([]);
+  const [previewAttachment, setPreviewAttachment] = useState(null);
 
   // Edit mode: the saved bookings (oldest → newest) and which one is on screen
   const [bookings, setBookings] = useState([]);
@@ -328,6 +336,8 @@ export default function SeaExportPage() {
   function applyBooking(api) {
     const { job: j, bls: b } = mapApiToForm(api);
     setJob(j);
+    setAttachments(api.attachments || []);
+    setPendingAttachments([]);
     setBls(b);
     setIdx(0);
     setCSel(0);
@@ -346,6 +356,8 @@ export default function SeaExportPage() {
   function resetJobHeader() {
     setHeaderOpen(true);
     setJob(makeEmptyJob());
+    setAttachments([]);
+    setPendingAttachments([]);
     setVesselOther("");
     setLineOther("");
     setShowVesselInput(false);
@@ -385,19 +397,35 @@ export default function SeaExportPage() {
       const result = isUpdate
         ? await updateBooking(job.bookingId, payload)
         : await createBooking(payload);
+      let savedResult = result;
+      if (pendingAttachments.length) {
+        savedResult = await uploadBookingAttachments(result.id, pendingAttachments);
+        setPendingAttachments([]);
+      }
       fetchQuotations()
         .then(setQuotations)
         .catch((refreshError) => {
           console.error("Failed to refresh quotations after booking save:", refreshError);
           showToast(`Booking saved, but quotations could not be refreshed: ${extractErrorMessage(refreshError)}`, 'error');
         });
-      applyBooking(result);
+      applyBooking(savedResult);
       if (isUpdate && bookingIdx >= 0) {
-        setBookings((list) => list.map((b, i) => (i === bookingIdx ? result : b)));
-        showToast(isUpdate ? "Booking updated successfully" : "Booking created successfully", 'success');
-      } else {
-        // After creating a new booking, clear the form for next entry
-        showToast("Booking created successfully", 'success');
+        setBookings((list) => list.map((b, i) => (i === bookingIdx ? savedResult : b)));
+      }
+      showToast(isUpdate ? "Booking updated successfully" : "Booking created successfully", 'success');
+      setLoading(false);
+      const goToInvoice = await confirmToast(
+        "Booking saved. Would you like to go to Invoicing or stay in Booking?",
+        "Go to Invoicing",
+        "Stay in Booking"
+      );
+      if (goToInvoice) {
+        navigate("/seaexport/sea-export/invoice");
+        return;
+      }
+
+      if (!isUpdate || bookingIdx < 0) {
+        // After creating a new booking, clear the form for next entry.
         resetJobHeader();
         setBls([emptyBl]);
         setIdx(0);
@@ -423,7 +451,9 @@ export default function SeaExportPage() {
   }
 
   // Edit: load the saved bookings and open the latest one
-  async function editJob() {
+  async function editJob(targetId = null) {
+    // Ignore React click events; only a booking ID or booking object is a target.
+    targetId = targetId && typeof targetId === "object" ? targetId.id ?? null : targetId;
     if (dirty && !(await confirmToast("Discard the changes on this screen?", "Discard"))) return;
     try {
       setLoading(true);
@@ -433,7 +463,14 @@ export default function SeaExportPage() {
         return;
       }
       setBookings(list);
-      showBooking(list, list.length - 1);
+      const index = targetId == null
+        ? list.length - 1
+        : list.findIndex((item) => String(item.id) === String(targetId));
+      if (index < 0) {
+        showToast("The selected booking could not be found.", "error");
+        return;
+      }
+      showBooking(list, index);
     } catch (err) {
       const errorMsg = extractErrorMessage(err);
       showToast(errorMsg, 'error');
@@ -441,6 +478,14 @@ export default function SeaExportPage() {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    const targetId = location.state?.editId;
+    if (targetId == null || handledEditNavigation.current === String(targetId)) return;
+    handledEditNavigation.current = String(targetId);
+    navigate(location.pathname, { replace: true, state: null });
+    editJob(targetId);
+  }, [location.key]);
 
   // < and > buttons
   async function goTo(index) {
@@ -983,6 +1028,40 @@ export default function SeaExportPage() {
               ))}
             </div>
           )}
+          <div className="flex min-w-0 items-center gap-2 lg:ml-auto" aria-label="Booking attachments">
+            <label className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-red-800 bg-tide px-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-red-800">
+              <Upload size={14} aria-hidden="true" />
+              Upload PDF or image
+              <input
+                type="file"
+                accept="application/pdf,image/*"
+                multiple
+                disabled={loading}
+                className="sr-only"
+                onChange={(event) => {
+                  const selected = Array.from(event.target.files || []);
+                  setPendingAttachments((current) => [...current, ...selected]);
+                  if (selected.length) setDirty(true);
+                  event.target.value = "";
+                }}
+              />
+            </label>
+            {(attachments.length > 0 || pendingAttachments.length > 0) && (
+              <div className="flex max-w-64 min-w-0 items-center gap-1 overflow-x-auto whitespace-nowrap text-xs [scrollbar-width:none]">
+                {attachments.map((file) => (
+                  <button key={file.id} type="button" onClick={() => setPreviewAttachment(file)} className="max-w-36 shrink-0 truncate rounded bg-slate-100 px-2 py-1 text-left text-tide underline" title={`View ${file.name}`}>
+                    {file.name}
+                  </button>
+                ))}
+                {pendingAttachments.map((file, index) => (
+                  <span key={`${file.name}-${file.lastModified}-${index}`} className="flex max-w-40 shrink-0 items-center gap-1 rounded bg-amber-50 px-2 py-1 text-amber-900" title={`${file.name} — uploads when you save`}>
+                    <span className="truncate">{file.name}</span>
+                    <button type="button" disabled={loading} aria-label={`Remove ${file.name}`} className="shrink-0 rounded p-0.5 hover:bg-amber-100" onClick={() => setPendingAttachments((current) => current.filter((_, i) => i !== index))}><X size={13} /></button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col px-3 py-2">
@@ -1312,7 +1391,7 @@ export default function SeaExportPage() {
               disabled={loading || bookingIdx <= 0}
             />
           )}
-          <Btn icon={Pencil} onClick={editJob} disabled={loading}>Edit</Btn>
+          <Btn icon={Pencil} onClick={() => editJob()} disabled={loading}>Edit</Btn>
           {editing && (
             <Btn
               icon={ChevronRight}
@@ -1337,6 +1416,10 @@ export default function SeaExportPage() {
           </Btn>
         </div>
       </div>
+
+      {previewAttachment && (
+        <AttachmentPreview file={previewAttachment} onClose={() => setPreviewAttachment(null)} />
+      )}
 
     </div>
   );

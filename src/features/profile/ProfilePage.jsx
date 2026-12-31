@@ -13,6 +13,7 @@ import { formatDate } from "../../utils";
 import PasswordInput from "../../shared/PasswordInput";
 import PageHeader from "../../shared/PageHeader";
 import { apiFetch } from "../../shared/api";
+import { fetchWithNetworkStatus } from "../../shared/networkStatus";
 import { useAuth } from "../auth/AuthContext";
 import { PAGE_WIDTH_CLASS } from "../../utils/uiStyles";
 import { extractErrorMessage } from "../../utils/errorFormatter";
@@ -29,6 +30,10 @@ const editFields = [
   { key: "city", api: "city", label: "City", maxLength: 100, upper: true },
   { key: "district", api: "district", label: "District", maxLength: 100, upper: true },
   { key: "state", api: "state", label: "State", maxLength: 100, upper: true },
+  { key: "bankAccountName", api: "bank_account_name", label: "Bank account name", maxLength: 150, localOnly: true },
+  { key: "bankName", api: "bank_name", label: "Bank name", maxLength: 150, localOnly: true },
+  { key: "bankAccountNumber", api: "bank_account_number", label: "Account number", maxLength: 50, localOnly: true },
+  { key: "bankIban", api: "bank_iban", label: "IBAN", maxLength: 50, localOnly: true },
 ];
 
 function getFullLogoUrl(logoUrl, version = 0) {
@@ -115,7 +120,7 @@ function EditCompanyModal({ company, onClose, onSaved, showToast }) {
       // Add text fields - only include non-empty values
       editFields.forEach((f) => {
         const value = String(values[f.key] || "").trim();
-        if (value) {
+        if (value || f.localOnly) {
           formData.append(f.api, value);
         }
       });
@@ -132,7 +137,7 @@ function EditCompanyModal({ company, onClose, onSaved, showToast }) {
       // Get API URL from environment or construct from current location
       const apiUrl = import.meta.env.VITE_API_URL || `${window.location.protocol}//${window.location.hostname}:8000/api/auth`;
       
-      const response = await fetch(`${apiUrl}/company/`, {
+      const response = await fetchWithNetworkStatus(`${apiUrl}/company/`, {
         method: 'PATCH',
         headers: {
           ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
@@ -424,6 +429,10 @@ export default function ProfilePage() {
                 <Row label="District" value={company.district} />
                 <Row label="State" value={company.state} />
                 <Row label="Country" value={company.country} />
+                <Row label="Bank account name" value={company.bankAccountName} />
+                <Row label="Bank name" value={company.bankName} />
+                <Row label="Account number" value={company.bankAccountNumber} />
+                <Row label="IBAN" value={company.bankIban} />
               </dl>
             </Card>
 

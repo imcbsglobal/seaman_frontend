@@ -57,6 +57,12 @@ export async function updateBooking(id, data) {
   return apiFetch(`${BASE_URL}/${id}/`, { method: "PUT", body: JSON.stringify(data) });
 }
 
+export async function uploadBookingAttachments(id, files) {
+  const body = new FormData();
+  files.forEach((file) => body.append("files", file));
+  return apiFetch(`${BASE_URL}/${id}/attachments/`, { method: "POST", body });
+}
+
 export async function deleteBooking(id) {
   return apiFetch(`${BASE_URL}/${id}/`, { method: "DELETE" });
 }

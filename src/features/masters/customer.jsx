@@ -8,6 +8,7 @@ const columns = [
   { key: "email", label: "Email" },
   { key: "country", label: "Country" },
   { key: "vat_no", label: "VAT No" },
+  { key: "tac", label: "TAC" },
   { key: "contact_person_name", label: "Contact Person" },
 ];
 
@@ -22,6 +23,7 @@ const fields = [
   { name: "phone_2", label: "Phone 2", type: "tel", maxLength: 30, placeholder: "+971551234567" },
   { name: "email", label: "Email ID", type: "email", maxLength: 255, placeholder: "email@company.com", wide: true },
   { name: "vat_no", label: "VAT No", type: "text", maxLength: 50, placeholder: "VAT Number" },
+  { name: "tac", label: "TAC", type: "text", maxLength: 100, placeholder: "TAC" },
   { name: "contact_person_name", label: "Contact Persons Name", type: "text", maxLength: 150, placeholder: "Contact Person Name", upper: true, wide: true },
 ];
 
@@ -36,6 +38,7 @@ const defaults = {
   address_3: "",
   country: "",
   vat_no: "",
+  tac: "",
   contact_person_name: "",
 };
 

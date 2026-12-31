@@ -4,7 +4,7 @@ import { company } from "../../shared/company";
 import { menu } from "../registry";
 import { useAuth } from "../auth/AuthContext";
 import { apiFetch } from "../../shared/api";
-import { Building2, ChevronDown, LogOut, Wrench, Users } from "lucide-react";
+import { Building2, ChevronDown, LogOut, Wrench, Users, Settings } from "lucide-react";
 import { fmtDate } from "../../shared/format";
 
 export default function Sidebar({ open, onNavigate }) {
@@ -106,6 +106,21 @@ export default function Sidebar({ open, onNavigate }) {
               <p className="truncate text-sm font-medium text-ink">{user?.username}</p>
               <p className="truncate text-xs text-slate-500">Client ID {user?.clientId}</p>
             </div>
+
+            {isAdmin && (
+              <NavLink
+                to="/settings"
+                role="menuitem"
+                onClick={() => {
+                  setAccountOpen(false);
+                  onNavigate?.();
+                }}
+                className="flex w-full items-center gap-2 rounded border-t border-slate-100 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-tide"
+              >
+                <Settings size={16} />
+                Settings
+              </NavLink>
+            )}
             
             {/* Company profile - show for admins only */}
             {isAdmin && (

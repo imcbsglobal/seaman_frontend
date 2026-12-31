@@ -4,9 +4,10 @@ import { formatDate } from '../../../utils/dateUtils';
 import SectionHeading from "../../../shared/SectionHeading";
 import LoadingState from "../../../shared/LoadingState";
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   ListChecks,
-  Download, Eye, FileText,
+  Download, Eye, FileText, Pencil,
   ChevronDown, ChevronUp, ArrowUpDown,
 } from 'lucide-react';
 import { apiFetch } from '../../../shared/api';
@@ -133,6 +134,7 @@ function SortHeader({ label, field, sortField, sortDir, onSort }) {
 }
 
 export default function QuotationReport() {
+  const navigate = useNavigate();
   const formatMoney = useCurrencyFormatter();
   const { showToast } = useToast();
 
@@ -370,7 +372,7 @@ export default function QuotationReport() {
   }
 
   return (
-    <div className={`${PAGE_WIDTH_CLASS} flex flex-col gap-4`}>
+    <div className={`${PAGE_WIDTH_CLASS} flex h-full min-h-0 flex-col gap-4 overflow-hidden`}>
       <PageHeader icon={FileText}
         title="Quotation Reports"
         spacing="none"
@@ -462,9 +464,10 @@ export default function QuotationReport() {
             />
           ) },
           { key: 'actions', label: 'Actions', className: 'text-center', render: (_, q) => (
-            <button onClick={() => setPreviewQuote(q)} title="View details" className={btnIcon}>
-              <Eye size={16} />
-            </button>
+            <div className="flex items-center justify-center gap-1">
+              <button onClick={() => setPreviewQuote(q)} title="View details" aria-label="View quotation" className={btnIcon}><Eye size={16} /></button>
+              <button onClick={() => navigate('/seaexport/sea-export/quotation', { state: { editId: q.id } })} title="Edit quotation" aria-label="Edit quotation" className={btnIcon}><Pencil size={16} /></button>
+            </div>
           ) },
         ]}
         data={paginatedData}
@@ -472,7 +475,10 @@ export default function QuotationReport() {
         sortable={false}
         paginated={false}
         maxHeight={null}
-        tableClassName="min-w-[900px]"
+        className="min-h-0 flex-1"
+        scrollContainerClassName="min-h-0 flex-1 overflow-auto"
+        dense
+        tableClassName="w-full table-fixed text-xs"
         emptyState={{ title: 'No quotations found', description: 'Try adjusting your filters or create a new quotation', icon: FileText }}
       />
 

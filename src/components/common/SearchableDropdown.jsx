@@ -17,7 +17,8 @@ import { FIELD_LABEL_CLASS } from '../../utils/uiStyles';
  *   className: Additional classes for the wrapper
  */
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, X, Loader2 } from 'lucide-react';
 
 export default function SearchableDropdown({
@@ -33,10 +34,14 @@ export default function SearchableDropdown({
   error,
   className = '',
   isLoading = false,
+  portal = false,
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [portalPosition, setPortalPosition] = useState(null);
   const containerRef = useRef(null);
+  const triggerRef = useRef(null);
+  const dropdownRef = useRef(null);
   const inputRef = useRef(null);
   const listRef = useRef(null);
 
@@ -53,7 +58,11 @@ export default function SearchableDropdown({
     if (!isOpen) return;
 
     const handleClickOutside = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target) &&
+        !dropdownRef.current?.contains(e.target)
+      ) {
         setIsOpen(false);
       }
     };
@@ -72,6 +81,37 @@ export default function SearchableDropdown({
       document.removeEventListener('keydown', handleEscape);
     };
   }, [isOpen]);
+
+  useLayoutEffect(() => {
+    if (!isOpen || !portal) return undefined;
+
+    const updatePosition = () => {
+      const trigger = triggerRef.current;
+      if (!trigger) return;
+
+      const rect = trigger.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom - 8;
+      const spaceAbove = rect.top - 8;
+      const openAbove = spaceBelow < 190 && spaceAbove > spaceBelow;
+      const availableSpace = openAbove ? spaceAbove : spaceBelow;
+      const maxHeight = Math.min(260, Math.max(100, availableSpace));
+      const width = Math.min(Math.max(rect.width, 200), window.innerWidth - 16);
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+      const top = openAbove
+        ? Math.max(8, rect.top - maxHeight - 4)
+        : Math.min(rect.bottom + 4, window.innerHeight - maxHeight - 8);
+
+      setPortalPosition({ top, left, width, maxHeight });
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [isOpen, portal, filteredOptions.length]);
 
   // Focus input when dropdown opens
   useEffect(() => {
@@ -127,6 +167,7 @@ export default function SearchableDropdown({
         <div className="relative">
           {/* Button/Input Trigger */}
           <button
+            ref={triggerRef}
             type="button"
             onClick={() => !disabled && setIsOpen(!isOpen)}
             disabled={disabled}
@@ -160,12 +201,21 @@ export default function SearchableDropdown({
         </div>
 
         {/* Search Input in Dropdown */}
-        {isOpen && (
-          <div
-            className="absolute top-full left-0 right-0 z-50 mt-1 w-full rounded-md border border-slate-200 bg-white shadow-lg shadow-slate-900/10 ring-1 ring-slate-900/5 overflow-hidden"
-            style={{ minWidth: '200px' }}
-            role="listbox"
-          >
+        {isOpen && (!portal || portalPosition) && (() => {
+          const dropdown = (
+            <div
+              ref={dropdownRef}
+              className={`${portal
+                ? 'fixed z-[110]'
+                : 'absolute top-full left-0 right-0 z-50 mt-1 w-full'} rounded-md border border-slate-200 bg-white shadow-lg shadow-slate-900/10 ring-1 ring-slate-900/5 overflow-hidden`}
+              style={portal ? {
+                top: portalPosition.top,
+                left: portalPosition.left,
+                width: portalPosition.width,
+                maxHeight: portalPosition.maxHeight,
+              } : { minWidth: '200px' }}
+              role="listbox"
+            >
             {/* Search Field */}
             <div className="border-b border-slate-100 p-2">
               <input
@@ -183,6 +233,7 @@ export default function SearchableDropdown({
             <div
               ref={listRef}
               className="max-h-48 overflow-y-auto"
+              style={portal ? { maxHeight: Math.max(60, portalPosition.maxHeight - 60) } : undefined}
             >
               {isLoading ? (
                 <div className="flex items-center justify-center gap-2 p-4 text-sm text-slate-500">
@@ -213,7 +264,9 @@ export default function SearchableDropdown({
               )}
             </div>
           </div>
-        )}
+          );
+          return portal ? createPortal(dropdown, document.body) : dropdown;
+        })()}
       </div>
 
       {error && <p className="mt-0.5 text-xs text-red-600">{error}</p>}

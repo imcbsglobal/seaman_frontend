@@ -1,4 +1,5 @@
 import { extractErrorMessage } from "../utils/errorFormatter";
+import { fetchWithNetworkStatus } from "./networkStatus";
 
 const API_URL = import.meta.env.VITE_API_URL;
 const API_ROOT = (API_URL ?? "").replace(/\/auth\/?$/, "");
@@ -37,13 +38,15 @@ async function request(path, options, token) {
 
   const base = path.startsWith("/masters/") || path.startsWith("/transactions/") ? API_ROOT : API_URL;
   
-  let res = await fetch(`${base}${path}`, {
+  const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
+  const requestHeaders = {
+    ...(!isFormData ? { "Content-Type": "application/json" } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...options.headers,
+  };
+  let res = await fetchWithNetworkStatus(`${base}${path}`, {
     ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...options.headers,
-    },
+    headers: requestHeaders,
   });
 
   // If access token expired (401), try to refresh
@@ -52,7 +55,7 @@ async function request(path, options, token) {
       // Attempt token refresh
       const refreshToken = JSON.parse(localStorage.getItem("seaman_auth"))?.refresh_token;
       if (refreshToken) {
-        const refreshRes = await fetch(`${API_URL}/refresh/`, {
+        const refreshRes = await fetchWithNetworkStatus(`${API_URL}/refresh/`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ refresh_token: refreshToken }),
@@ -69,13 +72,9 @@ async function request(path, options, token) {
           
           // Retry original request with new access token
           token = newTokens.access_token;
-          res = await fetch(`${base}${path}`, {
+          res = await fetchWithNetworkStatus(`${base}${path}`, {
             ...options,
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
-              ...options.headers,
-            },
+            headers: { ...requestHeaders, Authorization: `Bearer ${token}` },
           });
         } else {
           // Refresh failed, user needs to login again

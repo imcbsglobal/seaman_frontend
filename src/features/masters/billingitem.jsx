@@ -12,6 +12,7 @@ const columns = [
   { key: "code", label: "Code", sortable: true },
   { key: "name", label: "Name", sortable: true },
   { key: "print_description", label: "Print Description" },
+  { key: "tac", label: "TAC" },
   { key: "tax_name", label: "Tax" },
 ];
 
@@ -19,10 +20,11 @@ const baseFields = [
   { name: "code", label: "Code", required: true, maxLength: 20, type: "text", placeholder: "BILL001" },
   { name: "name", label: "Name", required: true, type: "text", placeholder: "Service Name", upper: true },
   { name: "print_description", label: "Print Description", type: "text", placeholder: "Description for print", wide: true },
+  { name: "tac", label: "TAC", type: "text", maxLength: 100, placeholder: "TAC" },
   { name: "tax_id", label: "Tax", type: "dropdown", placeholder: "Select Tax", required: false, options: [] },
 ];
 
-const defaults = { code: "", name: "", print_description: "", tax_id: null };
+const defaults = { code: "", name: "", print_description: "", tac: "", tax_id: null };
 
 export default function BillingItemMaster() {
   const [fields, setFields] = useState(baseFields);

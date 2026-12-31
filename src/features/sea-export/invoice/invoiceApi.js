@@ -16,6 +16,14 @@ export async function fetchInvoicesByBooking(bookingId) {
   return apiFetch(`${BASE_URL}/?booking=${bookingId}`);
 }
 
+export async function printInvoice(id) {
+  return apiFetch(`${BASE_URL}/${id}/print/`);
+}
+
+export async function previewInvoice(data) {
+  return apiFetch(`${BASE_URL}/print-preview/`, { method: "POST", body: JSON.stringify(data) });
+}
+
 export async function createInvoice(data) {
   return apiFetch(`${BASE_URL}/`, { method: "POST", body: JSON.stringify(data) });
 }

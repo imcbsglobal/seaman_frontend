@@ -1,4 +1,5 @@
 import { extractErrorMessage } from "../../utils/errorFormatter";
+import { fetchWithNetworkStatus } from "../../shared/networkStatus";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -18,7 +19,7 @@ async function post(path, body) {
   }
 
   try {
-    const res = await fetch(`${API_URL}${path}`, {
+    const res = await fetchWithNetworkStatus(`${API_URL}${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

@@ -2,7 +2,8 @@ import ReportPreview from '../ReportPreview';
 import SectionHeading from "../../../shared/SectionHeading";
 import LoadingState from "../../../shared/LoadingState";
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { DollarSign, Download, Eye, FileText, Receipt, ChevronDown, ChevronUp, ArrowUpDown } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { DollarSign, Download, Eye, FileText, Receipt, Pencil, ChevronDown, ChevronUp, ArrowUpDown } from 'lucide-react';
 import ShipmentFilters from '../ShipmentFilters';
 import { emptyFilters, fetchReportPages, reportRows, selectors } from '../shipmentReport';
 import DetailFields from '../../sea-export/DetailFields';
@@ -117,6 +118,7 @@ function InvoicePreview({ invoice, onClose, formatMoney }) {
 }
 
 export default function InvoiceReport() {
+  const navigate = useNavigate();
   const formatMoney = useCurrencyFormatter();
   const { showToast } = useToast();
   const [invoices, setInvoices] = useState([]);
@@ -154,7 +156,8 @@ export default function InvoiceReport() {
           qty: 1,
           rate: Number(line.manual_amount || 0),
           total: Number(line.manual_amount || 0),
-          charge_name: line.manual_charge,
+          charge_name: billingItems.find((item) => String(item.code) === String(line.manual_charge))?.name
+            || line.manual_charge,
         }));
       const charges = savedInvoiceLines.length
         ? [
@@ -308,7 +311,7 @@ export default function InvoiceReport() {
   }
 
   return (
-    <div className={`${PAGE_WIDTH_CLASS} flex flex-col gap-4`}>
+    <div className={`${PAGE_WIDTH_CLASS} flex h-full min-h-0 flex-col gap-4 overflow-hidden`}>
       <PageHeader icon={DollarSign}
         title="Invoice Reports"
         spacing="none"
@@ -356,7 +359,10 @@ export default function InvoiceReport() {
           { key: 'route', label: 'Route', render: (_, row) => route(row) },
           { key: 'total', label: <SortHeader label="Total" field="total" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, className: 'text-right', render: (_, invoice) => <span className="font-semibold tabular-nums text-slate-900">{formatMoney(invoiceTotal(invoice))}</span> },
           { key: 'actions', label: 'Actions', className: 'text-center', render: (_, invoice) => (
-            <button onClick={() => setPreviewInvoice(invoice)} title="View invoice details" className={btnIcon}><Eye size={16} /></button>
+            <div className="flex items-center justify-center gap-1">
+              <button onClick={() => setPreviewInvoice(invoice)} title="View invoice details" aria-label="View invoice" className={btnIcon}><Eye size={16} /></button>
+              <button onClick={() => navigate('/seaexport/sea-export/invoice', { state: { editId: invoice.id } })} title="Edit invoice" aria-label="Edit invoice" className={btnIcon}><Pencil size={16} /></button>
+            </div>
           ) },
         ]}
         data={paginatedData}
@@ -364,7 +370,10 @@ export default function InvoiceReport() {
         sortable={false}
         paginated={false}
         maxHeight={null}
-        tableClassName="min-w-[1200px]"
+        className="min-h-0 flex-1"
+        scrollContainerClassName="min-h-0 flex-1 overflow-auto"
+        dense
+        tableClassName="w-full table-fixed text-xs"
         emptyState={{ title: 'No invoices found', description: 'Try adjusting your filters or create an invoice', icon: Download }}
       />
 

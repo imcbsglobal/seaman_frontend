@@ -118,6 +118,7 @@ export const routes = groups.flatMap((g) => {
 
 export const routes_extended = [
   ...routes,
+  pageRoute("settings", () => import("./settings/index")),
   pageRoute("profile", () => import("./profile/ProfilePage")),
   pageRoute("developer/clear-data", () => import("./developer/clear-data")),
   pageRoute("user-control/assignment", () => import("./user-control/assignment")),

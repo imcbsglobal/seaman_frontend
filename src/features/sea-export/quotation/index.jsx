@@ -1,6 +1,7 @@
 import SectionHeading from "../../../shared/SectionHeading";
 import { CustomerDetails } from "../DetailFields";
 import { useState, useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Contact, Ship, ListChecks,
   FileText,
@@ -323,6 +324,8 @@ Seaman Shipping LLC`}
 }
 
 export default function QuotationForm() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const { showToast, confirmToast } = useToast();
   const formatMoney = useCurrencyFormatter();
 
@@ -365,6 +368,7 @@ export default function QuotationForm() {
 
   const tableWrapRef = useRef(null);
   const prevCount = useRef(1);
+  const handledEditNavigation = useRef(null);
 
   useEffect(() => {
     fetchNextQuotationNumber()
@@ -525,17 +529,25 @@ export default function QuotationForm() {
     setLineItems(rows.length ? rows : [newRow()]);
   };
 
-  const enterEdit = async () => {
+  const enterEdit = async (targetId = null) => {
     setBusy(true);
     try {
-      const list = await fetchSaved();
-      if (!list.length) return showToast('No saved quotations found', 'info');
-      const idx = list.length - 1; // start with the latest saved quotation
-      setSavedList(list);
-      setEditIndex(idx);
+      // React click handlers receive an event argument. Ignore it unless the
+      // caller supplied a quotation ID (or a quotation object) explicitly.
+      let quotationId = idOf(targetId);
+      if (quotationId == null) {
+        const response = await apiFetch(`${QUOTATION_URL}?page_size=1`);
+        const first = (response.results || response)[0];
+        if (!first) return showToast('No saved quotations found', 'info');
+        quotationId = first.id;
+      }
+      const quotation = await apiFetch(`${QUOTATION_URL}${quotationId}/`);
+      if (!quotation?.id) return showToast('The selected quotation could not be found', 'error');
+      setSavedList([quotation]);
+      setEditIndex(0);
       setMode('edit');
-      applyRecord(list[idx]);
-      showToast(`Loaded ${list.length} quotation(s)`, 'success');
+      applyRecord(quotation);
+      showToast('Quotation loaded', 'success');
     } catch (e) {
       console.error('Error loading quotations:', e);
       showToast(`Failed to load quotations: ${extractErrorMessage(e)}`, 'error');
@@ -543,6 +555,14 @@ export default function QuotationForm() {
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    const targetId = location.state?.editId;
+    if (targetId == null || handledEditNavigation.current === String(targetId)) return;
+    handledEditNavigation.current = String(targetId);
+    navigate(location.pathname, { replace: true, state: null });
+    enterEdit(targetId);
+  }, [location.key]);
 
   const exitEdit = () => {
     setMode('new');
@@ -562,11 +582,11 @@ export default function QuotationForm() {
     setBusy(true);
     try {
       const currentId = savedList[editIndex]?.id;
-      const list = await fetchSaved();
-      const idx = Math.max(list.findIndex((q) => q.id === currentId), 0);
-      setSavedList(list);
-      setEditIndex(idx);
-      if (list[idx]) applyRecord(list[idx]);
+      if (!currentId) return;
+      const quotation = await apiFetch(`${QUOTATION_URL}${currentId}/`);
+      setSavedList([quotation]);
+      setEditIndex(0);
+      applyRecord(quotation);
     } catch (error) {
       showToast(`Failed to refresh quotations: ${extractErrorMessage(error)}`, 'error');
     } finally {
@@ -661,23 +681,9 @@ export default function QuotationForm() {
       setBusy(false);
       return;
     }
-    try {
-      const list = await fetchSaved();
-      if (list.some((q) => q.id === cur.id)) {
-        showToast('Failed to delete quotation: the quotation is still present after the delete request', 'error');
-        return;
-      }
-      showToast('Quotation deleted', 'success');
-      if (!list.length) return exitEdit();
-      const idx = Math.min(editIndex, list.length - 1);
-      setSavedList(list);
-      setEditIndex(idx);
-      if (list[idx]) applyRecord(list[idx]);
-    } catch (error) {
-      showToast(`Failed to delete quotation: ${extractErrorMessage(error)}`, 'error');
-    } finally {
-      setBusy(false);
-    }
+    showToast('Quotation deleted', 'success');
+    setBusy(false);
+    exitEdit();
   };
 
   const handleClose = () => {
@@ -750,7 +756,6 @@ export default function QuotationForm() {
     <div className={`${PAGE_WIDTH_CLASS} flex flex-col gap-2 lg:h-[calc(100vh-3rem)] lg:overflow-hidden`}>
       <PageHeader icon={FileText} loading={loading}
         title={isEdit ? 'Edit Quotation' : 'New Quotation'}
-        description={isEdit ? `Record ${editIndex + 1} of ${savedList.length}` : undefined}
         spacing="none"
         className="shrink-0"
         actions={
@@ -1151,9 +1156,9 @@ export default function QuotationForm() {
               <ChevronLeft size={18} />
             </button>
             <button
-              onClick={isEdit ? exitEdit : enterEdit}
+              onClick={isEdit ? exitEdit : () => enterEdit()}
               disabled={busy}
-              title={isEdit ? 'Back to new quotation' : 'Open saved quotations'}
+              title={isEdit ? 'Back to new quotation' : 'Edit latest saved quotation'}
               className={`${compactToolBtn} border-tide text-tide hover:bg-red-50`}
             >
               <Pencil size={15} /> Edit

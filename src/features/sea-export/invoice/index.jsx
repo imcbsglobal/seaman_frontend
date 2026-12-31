@@ -1,15 +1,16 @@
 import SectionHeading from "../../../shared/SectionHeading";
 import DetailFields from "../DetailFields";
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "../../../components";
+import SearchableDropdown from "../../../components/common/SearchableDropdown";
 import PageHeader from "../../../shared/PageHeader";
 import { COMPACT_FIELD_CLASS, COMPACT_LABEL_CLASS, PAGE_WIDTH_CLASS } from "../../../utils/uiStyles";
 import { Receipt, FileText, DollarSign, X, ChevronLeft, ChevronRight, Pencil, Trash2, RefreshCw, Printer, Save, Contact, Ship, Plus } from "lucide-react";
 import { useToast } from "../../../context/useToast";
 import { extractErrorMessage } from "../../../utils/errorFormatter";
 import {
-  fetchInvoices, fetchBookingDetail, createInvoice, updateInvoice, deleteInvoice,
+  fetchInvoices, fetchBookingDetail, createInvoice, updateInvoice, deleteInvoice, printInvoice, previewInvoice,
   fetchBookingsForInvoicing, getNextInvoiceNumber,
 } from "./invoiceApi";
 import {
@@ -38,10 +39,18 @@ const chargeName = (charge, billingItems) => (
   || charge.charge
   || "-"
 );
-const invoiceLineValues = (booking, bl, invoiceLines = []) => {
+const billingTax = (code, billingItems) => Number(
+  billingItems.find((item) => String(item.code) === String(code))?.tax_percentage || 0
+);
+const invoiceLineValues = (booking, bl, invoiceLines = [], billingItems = []) => {
   const values = Object.fromEntries((bl?.charges || []).map((charge) => [
     String(charge.id),
-    { narration: charge.narration || "", job_number: booking?.job_number || "" },
+    {
+      narration: charge.narration || "",
+      job_number: booking?.job_number || "",
+      line_amount: String(inBase(charge)),
+      vat_percentage: String(billingTax(charge.charge, billingItems)),
+    },
   ]));
   invoiceLines.forEach((line) => {
     const chargeId = typeof line.booking_charge === "object"
@@ -51,6 +60,9 @@ const invoiceLineValues = (booking, bl, invoiceLines = []) => {
     values[String(chargeId)] = {
       narration: line.narration || "",
       job_number: line.job_number || "",
+      manual_charge: line.manual_charge || "",
+      line_amount: String(line.line_amount ?? line.amount ?? "0"),
+      vat_percentage: String(line.vat_percentage ?? billingTax(line.charge, billingItems)),
     };
   });
   return values;
@@ -58,7 +70,6 @@ const invoiceLineValues = (booking, bl, invoiceLines = []) => {
 const money = (v) => Number(v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const sell = (c) => Number(c.sell_amount ?? Number(c.rate || 0) * Number(c.qty || 1));
 const inBase = (c) => sell(c) * Number(c.ex_rate || 1);
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
 const emptyForm = () => ({ party: "", date: today() });
 
 function Grid({ cols, rows, empty }) {
@@ -89,8 +100,52 @@ function Grid({ cols, rows, empty }) {
   );
 }
 
+function InvoicePrintPreview({ printDocument, onClose }) {
+  const iframeRef = useRef(null);
+  useEffect(() => {
+    const doc = iframeRef.current?.contentDocument;
+    if (!doc || !printDocument?.html) return;
+    doc.open();
+    doc.write(printDocument.html);
+    doc.close();
+    doc.title = printDocument.filename || "Invoice";
+  }, [printDocument]);
+
+  const print = () => {
+    const frame = iframeRef.current;
+    if (!frame) return;
+    const title = document.title;
+    const filename = (printDocument.filename || "Invoice").replace(/[\\/:*?"<>|]/g, "-");
+    frame.contentDocument.title = filename;
+    document.title = filename;
+    const restore = () => { document.title = title; };
+    frame.contentWindow.addEventListener("afterprint", restore, { once: true });
+    window.addEventListener("afterprint", restore, { once: true });
+    setTimeout(() => { frame.contentWindow.focus(); frame.contentWindow.print(); }, 250);
+  };
+
+  if (!printDocument) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3">
+      <div className="flex h-full w-full max-w-6xl flex-col rounded-lg bg-white shadow-xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-3">
+          <SectionHeading icon={Printer}>Print Preview</SectionHeading>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="primary" icon={Printer} onClick={print}>Print</Button>
+            <button type="button" aria-label="Close print preview" onClick={onClose} className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100"><X size={18} /></button>
+          </div>
+        </div>
+        <div className="min-h-0 flex-1 overflow-hidden bg-slate-100 p-3 sm:p-4">
+          <iframe ref={iframeRef} title="Invoice print preview" className="h-full w-full rounded-md border-0 bg-white shadow-sm" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function InvoicingPage() {
   const { showToast, confirmToast } = useToast();
+  const location = useLocation();
   const navigate = useNavigate();
   const [initializing, setInitializing] = useState(true);
   const [bookings, setBookings] = useState([]);
@@ -106,6 +161,8 @@ export default function InvoicingPage() {
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [nextNumber, setNextNumber] = useState("");
+  const [printDocument, setPrintDocument] = useState(null);
+  const handledEditNavigation = useRef(null);
 
   useEffect(() => {
     const bookingsRequest = loadPendingBookings();
@@ -195,8 +252,15 @@ export default function InvoicingPage() {
     ...chosen.map((charge) => ({ ...charge, invoiceLineType: "booking" })),
     ...manualLines.map((line) => ({ ...line, invoiceLineType: "manual" })),
   ];
+  const billingItemOptions = bookingMasters.billingItems.map((item) => ({
+    id: String(item.code),
+    name: [item.code, item.name].filter(Boolean).join(" - "),
+  }));
   const invoice = invoices.find((v) => v.id === invoiceId);
   const editing = invoiceId !== null;
+  const jobOptions = booking
+    ? [booking, ...bookings.filter((item) => String(item.id) !== String(booking.id))]
+    : bookings;
   const ordered = [...invoices].reverse(); // oldest to newest
   const pos = ordered.findIndex((v) => v.id === invoiceId);
 
@@ -207,7 +271,7 @@ export default function InvoicingPage() {
     const nextBl = b?.bls?.[0] || null;
     setSelectedBlId(nextBl?.id ?? null);
     setIncludedChargeIds(null);
-    setLineValues(invoiceLineValues(b, nextBl));
+    setLineValues(invoiceLineValues(b, nextBl, [], bookingMasters.billingItems));
     setManualLines([]);
     setInvoiceId(null);
     setDirty(false);
@@ -246,7 +310,7 @@ export default function InvoicingPage() {
         || null;
       setBooking(selectedBooking);
       setSelectedBlId(invoiceBl?.id ?? null);
-      setLineValues(invoiceLineValues(selectedBooking, invoiceBl, v.lines || []));
+      setLineValues(invoiceLineValues(selectedBooking, invoiceBl, v.lines || [], bookingMasters.billingItems));
       setForm({ party: v.party || "", date: v.invoice_date });
       const savedLines = v.lines || [];
       const savedChargeIds = savedLines.map((line) => {
@@ -261,12 +325,25 @@ export default function InvoicingPage() {
           manual_charge: line.manual_charge,
           narration: line.narration || "",
           manual_amount: String(line.manual_amount ?? line.amount ?? ""),
+          vat_percentage: String(line.vat_percentage ?? billingTax(line.manual_charge, bookingMasters.billingItems)),
         })));
       setInvoiceId(v.id);
       setDirty(false);
     } catch (err) { showToast(`Failed to load invoice: ${extractErrorMessage(err)}`, "error"); }
     finally { setBusy(false); }
   }
+
+  useEffect(() => {
+    const targetId = location.state?.editId;
+    if (targetId == null || handledEditNavigation.current === String(targetId)) return;
+    handledEditNavigation.current = String(targetId);
+    navigate(location.pathname, { replace: true, state: null });
+    loadInvoices().then((savedInvoices) => {
+      const selected = savedInvoices.find((item) => String(item.id) === String(targetId));
+      if (selected) showInvoice(selected);
+      else showToast("The selected invoice could not be found", "error");
+    });
+  }, [location.key]);
 
   const openInvoice = async (v) => {
     if (v && await canLeave()) return showInvoice(v);
@@ -288,7 +365,17 @@ export default function InvoicingPage() {
   const getLineValue = (charge) => lineValues[String(charge.id)] || {
     narration: charge.narration || "",
     job_number: booking?.job_number || "",
+    line_amount: String(inBase(charge)),
+    vat_percentage: String(billingTax(charge.charge, bookingMasters.billingItems)),
   };
+  const lineAmount = (line) => Number(line.invoiceLineType === "manual"
+    ? line.manual_amount
+    : getLineValue(line).line_amount) || 0;
+  const lineVatPercent = (line) => Number(line.invoiceLineType === "manual"
+    ? line.vat_percentage
+    : getLineValue(line).vat_percentage) || 0;
+  const lineVatAmount = (line) => Math.round((lineAmount(line) * lineVatPercent(line) / 100 + Number.EPSILON) * 100) / 100;
+  const lineTotal = (line) => lineAmount(line) + lineVatAmount(line);
   const setLineValue = (charge, field, value) => {
     setLineValues((current) => ({
       ...current,
@@ -296,8 +383,11 @@ export default function InvoicingPage() {
         ...(current[String(charge.id)] || {
           narration: charge.narration || "",
           job_number: booking?.job_number || "",
+          line_amount: String(inBase(charge)),
+          vat_percentage: String(billingTax(charge.charge, bookingMasters.billingItems)),
         }),
         [field]: value,
+        ...(field === "manual_charge" ? { vat_percentage: String(billingTax(value, bookingMasters.billingItems)) } : {}),
       },
     }));
     setDirty(true);
@@ -309,14 +399,26 @@ export default function InvoicingPage() {
       manual_charge: "",
       narration: "",
       manual_amount: "",
+      vat_percentage: "0",
     }]);
     setDirty(true);
   }
 
   function setManualLine(id, field, value) {
     setManualLines((current) => current.map((line) =>
-      line.id === id ? { ...line, [field]: value } : line
+      line.id === id ? {
+        ...line,
+        [field]: value,
+        ...(field === "manual_charge" ? { vat_percentage: String(billingTax(value, bookingMasters.billingItems)) } : {}),
+      } : line
     ));
+    setDirty(true);
+  }
+
+  function removeBookingCharge(charge) {
+    setIncludedChargeIds((current) => (current === null
+      ? charges.filter((item) => String(item.id) !== String(charge.id)).map((item) => String(item.id))
+      : current.filter((id) => String(id) !== String(charge.id))));
     setDirty(true);
   }
 
@@ -327,8 +429,14 @@ export default function InvoicingPage() {
 
   async function saveInvoice() {
     if (!chosen.length && !manualLines.length) return showToast("Select or add at least one charge", "error");
+    if (chosen.some((line) => {
+      const value = getLineValue(line);
+      return value.line_amount === "" || !Number.isFinite(Number(value.line_amount)) ||
+        value.vat_percentage === "" || !Number.isFinite(Number(value.vat_percentage));
+    })) return showToast("Enter a valid amount and VAT percentage for each charge", "error");
     if (manualLines.some((line) =>
-      !line.manual_charge.trim() || line.manual_amount === "" || !Number.isFinite(Number(line.manual_amount))
+      !line.manual_charge.trim() || line.manual_amount === "" || !Number.isFinite(Number(line.manual_amount)) ||
+      line.vat_percentage === "" || !Number.isFinite(Number(line.vat_percentage))
     )) {
       return showToast("Enter a charge name and amount for each manual item", "error");
     }
@@ -344,6 +452,8 @@ export default function InvoicingPage() {
           booking_charge: null,
           manual_charge: line.manual_charge,
           manual_amount: line.manual_amount,
+          line_amount: line.manual_amount,
+          vat_percentage: line.vat_percentage,
           narration: line.narration,
           job_number: "",
         })),
@@ -388,37 +498,53 @@ export default function InvoicingPage() {
     finally { setBusy(false); }
   }
 
-  function printDoc(dummy) {
-    const rows = [
-      ...chosen.map((c) => ({
-        charge: chargeName(c, bookingMasters.billingItems),
-        narration: getLineValue(c).narration,
-        jobNumber: getLineValue(c).job_number,
-        amount: inBase(c),
-      })),
-      ...manualLines.map((line) => ({
-        charge: line.manual_charge,
-        narration: line.narration,
-        jobNumber: "",
-        amount: Number(line.manual_amount || 0),
-      })),
-    ];
-    const total = rows.reduce((s, r) => s + r.amount, 0);
-    const frame = document.createElement("iframe");
-    frame.style.cssText = "position:fixed;width:0;height:0;border:0";
-    frame.onload = () => {
-      frame.contentWindow.onafterprint = () => frame.remove();
-      frame.contentWindow.print();
-    };
-    frame.srcdoc = `<body style="font-family:Arial">
-      <img src="/logo.png" height="60">
-      <h2>${esc(dummy ? "Dummy invoice" : "Invoice")} ${dummy ? "" : esc(invoice.invoice_number)}</h2>
-      <p>${esc(dummy ? form.party : invoice.party)}<br>Job: ${esc(booking.job_number)}<br>Date: ${esc(dummy ? form.date : invoice.invoice_date)}</p>
-      <table width="100%" border="1" cellpadding="6" style="border-collapse:collapse">
-      <tr><th align="left">Charge</th><th align="left">Narration</th><th align="left">Job No</th><th align="right">Amount (AED)</th></tr>
-      ${rows.map((r) => `<tr><td>${esc(r.charge)}</td><td>${esc(r.narration)}</td><td>${esc(r.jobNumber)}</td><td align="right">${money(r.amount)}</td></tr>`).join("")}
-      <tr><th colspan="3" align="left">Total</th><th align="right">${money(total)}</th></tr></table></body>`;
-    document.body.appendChild(frame);
+  async function printDoc() {
+    if (!booking) {
+      try {
+        setBusy(true);
+        const savedInvoices = await loadInvoices();
+        if (!savedInvoices.length) {
+          showToast("No saved invoices found", "info");
+          return;
+        }
+        setPrintDocument(await printInvoice(savedInvoices[0].id));
+      } catch (err) {
+        showToast(`Failed to prepare invoice print: ${extractErrorMessage(err)}`, "error");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    if (!bl) return showToast("Select an invoice B/L before printing", "info");
+    try {
+      setBusy(true);
+      const response = await previewInvoice({
+        booking: booking.id,
+        bl: bl.id,
+        party: form.party,
+        invoice_date: form.date,
+        invoice_number: editing ? invoice.invoice_number : nextNumber || "DRAFT",
+        lines: [
+          ...chosen.map((charge) => ({
+            booking_charge: charge.id,
+            ...getLineValue(charge),
+          })),
+          ...manualLines.map((line) => ({
+            booking_charge: null,
+            manual_charge: line.manual_charge,
+            manual_amount: line.manual_amount || 0,
+            line_amount: line.manual_amount || 0,
+            vat_percentage: line.vat_percentage || 0,
+            narration: line.narration,
+          })),
+        ],
+      });
+      setPrintDocument(response);
+    } catch (err) {
+      showToast(`Failed to prepare invoice print: ${extractErrorMessage(err)}`, "error");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function close() {
@@ -447,7 +573,14 @@ export default function InvoicingPage() {
         <label className={`${labelClass} lg:col-span-2`}>Job No
           <select className={`${input} !p-0 !px-2 !bg-red-50 !border-red-200 focus:!border-tide`} value={booking?.id || ""} disabled={busy || editing} onChange={(e) => selectJob(e.target.value)}>
             <option value="">Select job...</option>
-            {bookings.map((b) => <option key={b.id} value={b.id}>{b.job_number}</option>)}
+            {jobOptions.map((b) => {
+              const customerName = customerFor(b)?.name;
+              return (
+                <option key={b.id} value={b.id}>
+                  {[b.job_number, customerName].filter(Boolean).join(" - ")}
+                </option>
+              );
+            })}
           </select>
         </label>        
         <label className={`${labelClass} lg:col-span-2`}>Invoice No
@@ -491,8 +624,36 @@ export default function InvoicingPage() {
           cols={[
             { label: "Sl No", cell: (_, index) => index + 1 },
             { label: "Charge", cell: (c) => c.invoiceLineType === "manual" ? (
-              <input aria-label="Manual charge" className={input} value={c.manual_charge} disabled={busy} onChange={(e) => setManualLine(c.id, "manual_charge", e.target.value)} />
-            ) : chargeName(c, bookingMasters.billingItems) },
+              <SearchableDropdown
+                value={String(c.manual_charge || "")}
+                onChange={(value) => setManualLine(c.id, "manual_charge", value || "")}
+                options={[
+                  ...(c.manual_charge && !billingItemOptions.some((option) => option.id === String(c.manual_charge))
+                    ? [{ id: String(c.manual_charge), name: String(c.manual_charge) }]
+                    : []),
+                  ...billingItemOptions,
+                ]}
+                placeholder="Select charge..."
+                className="text-xs [&_button[aria-haspopup]]:!h-8 [&_button[aria-haspopup]]:!px-2"
+                disabled={busy}
+                portal
+              />
+            ) : (
+              <SearchableDropdown
+                value={String(getLineValue(c).manual_charge || c.charge || "")}
+                onChange={(value) => setLineValue(c, "manual_charge", value || "")}
+                options={[
+                  ...(!billingItemOptions.some((option) => option.id === String(getLineValue(c).manual_charge || c.charge || ""))
+                    ? [{ id: String(getLineValue(c).manual_charge || c.charge || ""), name: String(getLineValue(c).manual_charge || c.charge || "")}]
+                    : []),
+                  ...billingItemOptions,
+                ]}
+                placeholder="Select charge..."
+                className="text-xs [&_button[aria-haspopup]]:!h-8 [&_button[aria-haspopup]]:!px-2"
+                disabled={busy}
+                portal
+              />
+            ) },
             { label: "Narration", cell: (c) => (
               <input
                 aria-label={c.invoiceLineType === "manual" ? "Manual narration" : `Narration for ${c.charge}`}
@@ -521,12 +682,42 @@ export default function InvoicingPage() {
                 min="0"
                 step="any"
                 aria-label="Manual amount"
-                className={`${input} text-right tabular-nums`}
+                className={`${input} text-right tabular-nums [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
+                style={{ WebkitAppearance: "textfield" }}
                 value={c.manual_amount}
                 disabled={busy}
                 onChange={(e) => setManualLine(c.id, "manual_amount", e.target.value)}
               />
-            ) : money(sell(c)) },
+            ) : (
+              <input
+                type="number"
+                min="0"
+                step="any"
+                aria-label={`Amount for ${c.charge}`}
+                className={`${input} text-right tabular-nums [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
+                style={{ WebkitAppearance: "textfield" }}
+                value={getLineValue(c).line_amount}
+                disabled={busy}
+                onChange={(e) => setLineValue(c, "line_amount", e.target.value)}
+              />
+            ) },
+            { label: "VAT %", right: true, cell: (c) => (
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                aria-label={`VAT percentage for ${c.charge || c.manual_charge || "item"}`}
+                className={`${input} text-right tabular-nums [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
+                style={{ WebkitAppearance: "textfield" }}
+                value={c.invoiceLineType === "manual" ? c.vat_percentage : getLineValue(c).vat_percentage}
+                disabled={busy}
+                onChange={(e) => c.invoiceLineType === "manual"
+                  ? setManualLine(c.id, "vat_percentage", e.target.value)
+                  : setLineValue(c, "vat_percentage", e.target.value)}
+              />
+            ) },
+            { label: "VAT Amount", right: true, cell: (c) => money(lineVatAmount(c)) },
+            { label: "Total", right: true, cell: (c) => money(lineTotal(c)) },
             { label: "Action", cell: (c) => c.invoiceLineType === "manual" ? (
               <Button
                 type="button"
@@ -538,8 +729,27 @@ export default function InvoicingPage() {
                 onClick={() => removeManualLine(c.id)}
                 disabled={busy}
               />
-            ) : null },
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                variant="danger"
+                icon={Trash2}
+                aria-label={`Remove ${c.charge} charge`}
+                title={`Remove ${c.charge} charge`}
+                onClick={() => removeBookingCharge(c)}
+                disabled={busy}
+              />
+            ) },
           ]} />
+        <div className="grid shrink-0 grid-cols-[4%_10%_17%_17%_17%_15%_9%_7%_4%] items-center border-t-2 border-amber-500 bg-slate-50 px-2 py-2 text-xs font-semibold text-ink">
+          <span className="col-span-4">Total</span>
+          <span className="pr-2 text-right tabular-nums">{money(invoiceRows.reduce((sum, line) => sum + lineAmount(line), 0))}</span>
+          <span />
+          <span className="pr-2 text-right tabular-nums">{money(invoiceRows.reduce((sum, line) => sum + lineVatAmount(line), 0))}</span>
+          <span className="pr-2 text-right tabular-nums text-tide">{money(invoiceRows.reduce((sum, line) => sum + lineTotal(line), 0))}</span>
+          <span />
+        </div>
         {bl && (
           <div className="shrink-0 border-t border-slate-200 px-3 py-2">
             <SectionHeading as="h3" icon={FileText} className="mb-2">B/L details</SectionHeading>
@@ -553,13 +763,6 @@ export default function InvoicingPage() {
             </div>
           </div>
         )}
-        <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-slate-200 bg-slate-50 px-3 py-2">
-          <span className="ml-auto text-sm font-medium text-slate-600">Total (BC)</span>
-          <span className="text-base font-semibold tabular-nums">
-            {money(chosen.reduce((total, charge) => total + inBase(charge), 0)
-              + manualLines.reduce((total, line) => total + Number(line.manual_amount || 0), 0))}
-          </span>
-        </div>
       </section>
 
       <div className="ui-action-bar">
@@ -569,10 +772,11 @@ export default function InvoicingPage() {
           {editing && <Button size="sm" variant="secondary" icon={ChevronRight} title="Next invoice" aria-label="Next invoice" onClick={() => openInvoice(ordered[pos + 1])} disabled={busy || pos >= ordered.length - 1} />}
           {editing && <Button size="sm" variant="danger" icon={Trash2} onClick={removeInvoice} disabled={busy || !invoice}>Remove</Button>}
           <Button size="sm" variant="secondary" icon={RefreshCw} onClick={refresh} disabled={busy}>Refresh</Button>
-          <Button size="sm" variant="secondary" icon={Printer} onClick={() => printDoc(!editing)} disabled={busy || !booking || (editing && !invoice)}>Print</Button>
+          <Button size="sm" variant="secondary" icon={Printer} onClick={printDoc} disabled={busy || (!!booking && (!bl || !invoiceRows.length))}>Print</Button>
           <Button size="sm" variant="primary" icon={Save} onClick={saveInvoice} disabled={busy || !booking || (editing ? !dirty : (!chosen.length && !manualLines.length))}>{editing ? "Update" : "Save"}</Button>
         </div>
       </div>
+      <InvoicePrintPreview printDocument={printDocument} onClose={() => setPrintDocument(null)} />
     </div>
   );
 }

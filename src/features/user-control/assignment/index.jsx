@@ -15,8 +15,8 @@ import { extractErrorMessage } from "../../../utils/errorFormatter";
  */
 const MENU_GROUPS = {
   Dashboard: ["dashboard"],
-  "Sea Export": ["seaexport", "seaexport.quotation", "seaexport.booking"],
-  Report: ["report", "report.quotation"],
+  "Sea Export": ["seaexport", "seaexport.quotation", "seaexport.booking", "seaexport.invoice"],
+  Report: ["report", "report.quotation", "report.booking", "report.invoice"],
   Master: [
     "master",
     "master.customer",

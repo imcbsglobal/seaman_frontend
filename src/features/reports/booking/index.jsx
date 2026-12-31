@@ -1,11 +1,13 @@
 import ReportPreview from '../ReportPreview';
+import AttachmentPreview from '../../../shared/AttachmentPreview';
 import DetailFields from '../../sea-export/DetailFields';
 import SectionHeading from "../../../shared/SectionHeading";
 import LoadingState from "../../../shared/LoadingState";
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Briefcase,
-  Download, Eye, FileText, Receipt, Container,
+  Download, Eye, FileText, Receipt, Container, Pencil,
   ChevronDown, ChevronUp, ArrowUpDown,
 } from 'lucide-react';
 import ShipmentFilters from '../ShipmentFilters';
@@ -70,6 +72,7 @@ function filterBookings(rows, filters) {
 }
 
 export default function BookingReport() {
+  const navigate = useNavigate();
   const formatMoney = useCurrencyFormatter();
   const { showToast } = useToast();
 
@@ -89,6 +92,7 @@ export default function BookingReport() {
   const itemsPerPage = 10;
 
   const [previewBooking, setPreviewBooking] = useState(null);
+  const [previewFile, setPreviewFile] = useState(null);
 
   const rows = useMemo(() => reportRows(bookings, vessels, lines, ports), [bookings, vessels, lines, ports]);
   const fetchAll = useCallback(() => fetchReportPages(BOOKING_URL), []);
@@ -225,7 +229,7 @@ export default function BookingReport() {
   }
 
   return (
-    <div className={`${PAGE_WIDTH_CLASS} flex flex-col gap-4`}>
+    <div className={`${PAGE_WIDTH_CLASS} flex h-full min-h-0 flex-col gap-4 overflow-hidden`}>
       <PageHeader icon={Briefcase}
         title="Booking Reports"
         spacing="none"
@@ -271,14 +275,22 @@ export default function BookingReport() {
           { key: 'status', label: <SortHeader label="Status" field="status" sortField={sortField} sortDir={sortDir} onSort={handleSort} />, className: 'text-center', render: (value) => (
             value ? <StatusBadge status={value} size="sm" /> : '-'
           ) },
-          { key: 'actions', label: 'Actions', className: 'text-center', render: (_, b) => <button onClick={() => setPreviewBooking(b)} title="View details" className={btnIcon}><Eye size={16} /></button> },
+          { key: 'actions', label: 'Actions', className: 'text-center', render: (_, b) => (
+            <div className="flex items-center justify-center gap-1">
+              <button onClick={() => setPreviewBooking(b)} title="View details" aria-label="View booking" className={btnIcon}><Eye size={16} /></button>
+              <button onClick={() => navigate('/seaexport/sea-export/booking', { state: { editId: b.id } })} title="Edit booking" aria-label="Edit booking" className={btnIcon}><Pencil size={16} /></button>
+            </div>
+          ) },
         ]}
         data={paginatedData}
         searchable={false}
         sortable={false}
         paginated={false}
         maxHeight={null}
-        tableClassName="min-w-[1200px]"
+        className="min-h-0 flex-1"
+        scrollContainerClassName="min-h-0 flex-1 overflow-auto"
+        dense
+        tableClassName="w-full table-fixed text-xs"
         emptyState={{ title: 'No bookings found', description: 'Try adjusting your filters or create a new booking', icon: FileText }}
       />
 
@@ -311,6 +323,27 @@ export default function BookingReport() {
             ['Voyage No.', previewBooking.voyage_number], ['Via', previewBooking.via],
           ]}
         >
+          {(previewBooking.attachments || []).length > 0 && (
+            <section className="rounded-md border border-slate-200 p-4">
+              <SectionHeading as="h3" icon={FileText} className="mb-3">Booking documents</SectionHeading>
+              <div className="flex flex-wrap gap-2">
+                {previewBooking.attachments.map((file) => (
+                  <button
+                    key={file.id}
+                    type="button"
+                    onClick={() => setPreviewFile(file)}
+                    className="inline-flex max-w-full items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-tide hover:border-red-200 hover:bg-red-50"
+                    title={`View ${file.name}`}
+                  >
+                    <Eye size={15} aria-hidden="true" />
+                    <span className="max-w-72 truncate">{file.name}</span>
+                    <span className="shrink-0 text-xs font-semibold">View</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* BLs */}
           {(previewBooking.bls || []).length === 0 && (
             <p className="text-sm text-slate-500">No BLs on this booking.</p>
@@ -389,6 +422,9 @@ export default function BookingReport() {
               </div>
             </div>
           ))}
+          {previewFile && (
+            <AttachmentPreview file={previewFile} onClose={() => setPreviewFile(null)} />
+          )}
         </ReportPreview>
       )}
     </div>
