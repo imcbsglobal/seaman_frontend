@@ -1041,6 +1041,7 @@ export default function QuotationForm() {
                   placeholder="Select item"
                   labelKey="name"
                   valueKey="id"
+                  portal
                   className="text-xs"
                 />
               ),

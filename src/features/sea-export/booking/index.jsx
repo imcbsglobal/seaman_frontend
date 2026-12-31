@@ -420,7 +420,7 @@ export default function SeaExportPage() {
         "Stay in Booking"
       );
       if (goToInvoice) {
-        navigate("/seaexport/sea-export/invoice");
+        navigate("/seaexport/sea-export/invoice", { state: { bookingId: savedResult.id || result.id } });
         return;
       }
 

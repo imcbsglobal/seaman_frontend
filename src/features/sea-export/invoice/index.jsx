@@ -163,6 +163,7 @@ export default function InvoicingPage() {
   const [nextNumber, setNextNumber] = useState("");
   const [printDocument, setPrintDocument] = useState(null);
   const handledEditNavigation = useRef(null);
+  const handledBookingNavigation = useRef(null);
 
   useEffect(() => {
     const bookingsRequest = loadPendingBookings();
@@ -296,6 +297,14 @@ export default function InvoicingPage() {
     }
     finally { setBusy(false); }
   }
+
+  useEffect(() => {
+    const targetBookingId = location.state?.bookingId;
+    if (targetBookingId == null || handledBookingNavigation.current === String(targetBookingId)) return;
+    handledBookingNavigation.current = String(targetBookingId);
+    navigate(location.pathname, { replace: true, state: null });
+    selectJob(targetBookingId);
+  }, [location.key]);
 
   // open a saved invoice on screen (edit mode)
   async function showInvoice(v) {
